@@ -1,0 +1,2742 @@
+---
+openapi: 3.1.0
+info:
+  title: Users service
+  version: v1
+servers:
+- url: https://{domain}.uspacy.ua
+  description: Ukrainian server
+- url: https://{domain}.uspacy.eu
+  description: EU server
+- url: https://{domain}.uspacy.com.br
+  description: Brazilian server
+- url: https://{domain}.uspacy.com
+  description: International server
+tags:
+- name: usersService
+- name: departments (usersService)
+- name: roles (usersService)
+- name: invite (usersService)
+- name: custom fields (usersService)
+- name: incoming webhooks (usersService)
+- name: outgoing webhooks (usersService)
+paths:
+  "/company/v1/users":
+    get:
+      summary: Get users list
+      description: Get users list
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/page"
+      - "$ref": "#/components/parameters/list"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/User"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/{userId}":
+    parameters:
+    - "$ref": "#/components/parameters/userId"
+    get:
+      tags:
+      - usersService
+      summary: Get user by id
+      description: Get user by id.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update user data by id.
+      description: Update user data by id.
+      tags:
+      - usersService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateUserDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/{userId}/deactivate":
+    post:
+      summary: Deactivate user by id
+      description: 'Deactivate user by id.  Returns user data with active: false'
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/User"
+                - type: object
+                  properties:
+                    active:
+                      example: false
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/{userId}/activate":
+    post:
+      summary: Activate user by id
+      description: 'Activate user by id.  Returns user data with active: true'
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/{userId}/update_roles":
+    patch:
+      summary: Update user roles by id.  Returns user data with new roles
+      description: Update user roles by id.  Returns user data with new roles
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateRolesDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/User"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/{userId}/update_position":
+    patch:
+      summary: Update user position by id.  Returns user data with new position
+      description: Update user position by id.  Returns user data with new position
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateUserPosition"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/{userId}/settings":
+    get:
+      summary: Get user account settings by id.
+      description: Get user account settings by id.
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/personalSettings"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update user account settings by id.
+      description: Update user account settings by id.
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/personalSettings"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/personalSettings"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/{userId}/twofa_status":
+    get:
+      summary: Get two-factor authentication status by id.
+      description: Get two-factor authentication status by id.
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TwoFactorStatus"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/{userId}/twofa_disable":
+    patch:
+      summary: Disable two-factor authentication by id.
+      description: Disable two-factor authentication by id.
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TwoFactorStatusDisabled"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/me":
+    get:
+      tags:
+      - usersService
+      summary: Get self profile
+      description: Get self profile.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/me/twofa_status":
+    get:
+      summary: Get two-factor authentication status
+      description: Get two-factor authentication status
+      tags:
+      - usersService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TwoFactorStatus"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/me/twofa_enable":
+    patch:
+      summary: Enable two-factor authentication in a two steps
+      description: Enable two-factor authentication in a two steps
+      tags:
+      - usersService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TwoFactorEnable"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TwoFactorGetQr"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          description: The code has expired
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors:
+                    type: object
+                    properties:
+                      text:
+                        type: array
+                        items:
+                          example: The code has expired
+                  status:
+                    type: boolean
+                    example: true
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/me/twofa_disable":
+    patch:
+      summary: Disable two-factor authentication
+      description: Disable two-factor authentication
+      tags:
+      - usersService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TwoFactorStatusDisabled"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/search":
+    get:
+      summary: Search
+      description: Search
+      tags:
+      - usersService
+      parameters:
+      - "$ref": "#/components/parameters/searchEmail"
+      - "$ref": "#/components/parameters/searchFirstName"
+      - "$ref": "#/components/parameters/searchLastName"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/User"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/upload_avatar":
+    post:
+      summary: Avatar upload
+      description: Avatar upload
+      tags:
+      - usersService
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - avatar
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  example: avatar.png file
+                userId:
+                  type: string
+                  example: 2
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/User"
+                - type: object
+                  properties:
+                    responsibleId:
+                      type: string
+                      example: 2
+                    denial:
+                      type: boolean
+                      example: true
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/get_users_by_field":
+    post:
+      summary: Getting a list of users by filter. Available to unauthorized users.
+      description: Getting a list of users by filter. Available to unauthorized users.
+      tags:
+      - usersService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/getUsersByField"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/User"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/me/settings":
+    get:
+      tags:
+      - usersService
+      summary: Get self settings
+      description: Get self settings.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/personalSettings"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update self settings
+      description: Update self settings
+      tags:
+      - usersService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/personalSettings"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/personalSettings"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/company/v1/departments":
+    get:
+      summary: Get departments list
+      description: Get departments list
+      tags:
+      - departments (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/page"
+      - "$ref": "#/components/parameters/list"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/Department"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create department.
+      description: Create department.
+      tags:
+      - departments (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/DepartmentPatch"
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/Department"
+                - type: object
+                  properties:
+                    roles:
+                      type: array
+                      items:
+                        type: string
+                      example: "[]"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/departments/{departmentId}":
+    parameters:
+    - "$ref": "#/components/parameters/departmentId"
+    get:
+      summary: Get department by id
+      description: Get department by id
+      tags:
+      - departments (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Department"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update department by id
+      description: Update department data (set head department, move users, set parent
+        department) Available only for head parent department or users with admin
+        permissions. Returns updated department data
+      tags:
+      - departments (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/DepartmentPatch"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Department"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete department
+      description: Delete department.
+      tags:
+      - departments (usersService)
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/company/v1/departments/{departmentId}/updateRoles":
+    patch:
+      summary: Update department roles by id.  Returns department data with new roles
+      description: Update department roles by id.  Returns department data with new
+        roles
+      tags:
+      - departments (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/departmentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateRolesDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Department"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/departments/{departmentId}/addUsers":
+    patch:
+      summary: Update department users by id.
+      description: Update department users by id.
+      tags:
+      - departments (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/departmentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UserIds"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Department"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/departments/{departmentId}/deleteUsers":
+    patch:
+      summary: Delete users from department
+      description: Delete users from department by ids.
+      tags:
+      - departments (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/departmentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UserIds"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Department"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/permissions":
+    get:
+      summary: Get permissions list.
+      description: Get permissions list.
+      tags:
+      - roles (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/PermissionsList"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/roles":
+    get:
+      summary: Get roles list.
+      description: Get roles list.
+      tags:
+      - roles (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/RoleList"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create role.
+      description: Create role.
+      tags:
+      - roles (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/RoleStore"
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/NewRoleList"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/company/v1/roles/{roleId}":
+    parameters:
+    - "$ref": "#/components/parameters/roleId"
+    get:
+      summary: Get role by id
+      description: Get role by id.
+      tags:
+      - roles (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/RoleList"
+                - type: object
+                  properties:
+                    permissions:
+                      "$ref": "#/components/schemas/PermissionsAction"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update role by id
+      description: Update role data.
+      tags:
+      - roles (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/RoleUpdate"
+              - type: object
+                properties:
+                  usersIds:
+                    type: string
+                    example:
+                    - '1'
+                    - '2'
+                  departmentsIds:
+                    type: string
+                    example:
+                    - '1'
+                    - '2'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/RoleList"
+                - type: object
+                  properties:
+                    permissions:
+                      "$ref": "#/components/schemas/PermissionsAction"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete role by id
+      description: Delete role.
+      tags:
+      - roles (usersService)
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/users/check_invite":
+    get:
+      summary: Checking if an invitation exists.
+      description: Checking if an invitation exists.
+      tags:
+      - invite (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/searchEmail"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: success
+        '422':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors:
+                    type: object
+                    properties:
+                      email:
+                        type: array
+                        items:
+                          example: Invitation canceled, contact your space partner
+                  status:
+                    type: boolean
+                    example: true
+      security:
+      - bearerAuth: []
+  "/company/v1/invites/email":
+    post:
+      summary: Create invites.
+      description: Create invites.
+      tags:
+      - invite (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/InvitesStore"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      example: 32
+                    email:
+                      type: string
+                      example: stark@gmail.com
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/company/v1/invites/email/batch":
+    post:
+      summary: Create invites.
+      description: Create invites.
+      tags:
+      - invite (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/InvitesBatchStore"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/invites/email/{userId}/repeat_invitation":
+    parameters:
+    - "$ref": "#/components/parameters/userId"
+    patch:
+      summary: Resend an invitation
+      description: Resending an invitation.
+      tags:
+      - invite (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/company/v1/invites/email/{userId}":
+    parameters:
+    - "$ref": "#/components/parameters/userId"
+    delete:
+      summary: Delete invitation
+      description: Delete invitation.
+      tags:
+      - invite (usersService)
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/custom_fields/users/fields":
+    get:
+      summary: Get available fields list.
+      description: Get available fields list.
+      tags:
+      - custom fields (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                      - "$ref": "#/components/schemas/Field"
+                      - type: object
+                        properties:
+                          code:
+                            type: string
+                            example: source
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create field.
+      description: Create field.
+      tags:
+      - custom fields (usersService)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/Field"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/Field"
+                - type: object
+                  properties:
+                    id:
+                      description: Entity ID
+                      type: integer
+                      example: 11
+                    code:
+                      type: string
+                      example: source
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/company/v1/custom_fields/users/fields/{field}":
+    parameters:
+    - "$ref": "#/components/parameters/field"
+    get:
+      summary: Get field by code.
+      description: Get field by code.
+      tags:
+      - custom fields (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/Field"
+                - type: object
+                  properties:
+                    id:
+                      description: Entity ID
+                      type: integer
+                      example: 11
+                    code:
+                      type: string
+                      example: source
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Edit field by code.
+      description: Edit field by code.
+      tags:
+      - custom fields (usersService)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/Field"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/Field"
+                - type: object
+                  properties:
+                    id:
+                      description: Entity ID
+                      type: integer
+                      example: 11
+                    code:
+                      type: string
+                      example: source
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete field by code.
+      description: Delete field by code.
+      tags:
+      - custom fields (usersService)
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/custom_fields/users/lists/{field}":
+    parameters:
+    - "$ref": "#/components/parameters/field"
+    get:
+      summary: Get list elements. Available  for all users.
+      description: Get list elements. Available  for all users.
+      tags:
+      - custom fields (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/SourceList"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Creating or editing list items.
+      description: Creating or editing list items.
+      tags:
+      - custom fields (usersService)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/SourceList"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/SourceList"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/custom_fields/users/lists/{field}/{value}":
+    parameters:
+    - "$ref": "#/components/parameters/field"
+    - "$ref": "#/components/parameters/value"
+    delete:
+      summary: Deleting a list item.
+      description: Deleting a list item.
+      tags:
+      - custom fields (usersService)
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/custom_fields/users/lists/field_section":
+    get:
+      summary: Get field sections list.
+      description: Get field sections list.
+      tags:
+      - custom fields (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                      - "$ref": "#/components/schemas/FieldSection"
+                      - type: object
+                        properties:
+                          code:
+                            type: string
+                            example: source
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/incoming_webhooks":
+    get:
+      summary: Retrieve Incoming Webhooks List
+      description: Retrieves a list of incoming webhooks added by the user. Available
+        only for admin users.
+      tags:
+      - incoming webhooks (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/page"
+      - "$ref": "#/components/parameters/list"
+      - "$ref": "#/components/parameters/active"
+      - "$ref": "#/components/parameters/createdAt"
+      - "$ref": "#/components/parameters/filterUserId"
+      - "$ref": "#/components/parameters/permissions"
+      - "$ref": "#/components/parameters/name"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/IncomingWebhook"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create Incoming Webhook
+      description: Creates a new incoming webhook. Available only for admin users.
+      tags:
+      - incoming webhooks (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - permissions
+              "$ref": "#/components/schemas/IncomingWebhookDto"
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/IncomingWebhook"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Mass Delete Incoming Webhooks
+      description: Mass Delete Incoming Webhooks. Available only for admin users.
+      tags:
+      - incoming webhooks (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MassDeleteIncomingWebhookDto"
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/company/v1/incoming_webhooks/{incomingWebhookId}":
+    patch:
+      summary: Update Incoming Webhook
+      description: Updates an existing incoming webhook. Available only for admin
+        users.
+      tags:
+      - incoming webhooks (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/incomingWebhookId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/IncomingWebhookDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/IncomingWebhook"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete Incoming Webhook
+      description: Delete Incoming Webhook. Available only for admin users.
+      tags:
+      - incoming webhooks (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/incomingWebhookId"
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/company/v1/webhooks":
+    get:
+      summary: Retrieve Outgoing Webhooks List
+      description: Retrieves a list of outgoing webhooks added by the user. Available
+        only for admin users.
+      tags:
+      - outgoing webhooks (usersService)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/OutgoingWebhook"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+    post:
+      summary: Create a New Outgoing Webhook
+      description: Creates a new outgoing webhook with specified details.
+      tags:
+      - outgoing webhooks (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateOutgoingWebhookDto"
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OutgoingWebhook"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+    delete:
+      summary: Delete Multiple Outgoing Webhooks
+      description: Deletes multiple outgoing webhooks by their IDs.
+      tags:
+      - outgoing webhooks (usersService)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MassDeleteOutgoingWebhookDto"
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+  "/company/v1/webhooks/{webhookId}":
+    delete:
+      summary: Delete an Outgoing Webhook
+      description: Deletes an outgoing webhook by ID.
+      tags:
+      - outgoing webhooks (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/webhookId"
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+  "/company/v1/webhooks/{webhookId}/toggle":
+    patch:
+      summary: Toggle Outgoing Webhook Status
+      description: Toggles the active status of an outgoing webhook.
+      tags:
+      - outgoing webhooks (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/webhookId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OutgoingWebhook"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+  "/company/v1/webhooks/{webhookId}/repeat":
+    patch:
+      summary: Repeat Outgoing Webhook Action
+      description: Repeats the outgoing webhook action.
+      tags:
+      - outgoing webhooks (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/webhookId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OutgoingWebhook"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+  "/company/v1/oauth_clients":
+    get:
+      summary: Get OAuth clients list
+      description: Returns the OAuth clients (API integrations) registered for the
+        portal.
+      tags:
+      - usersService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create an OAuth client
+      description: Registers a new OAuth client with a name and a set of granted permissions.
+      tags:
+      - usersService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/OAuthClientInput"
+      responses:
+        '201':
+          description: Created OAuth client
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/company/v1/oauth_clients/available_permissions":
+    get:
+      summary: Get available OAuth permissions
+      description: Returns the list of permission strings that can be granted to an
+        OAuth client.
+      tags:
+      - usersService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/company/v1/oauth_clients/{client}":
+    parameters:
+    - name: client
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: OAuth client ID
+    patch:
+      summary: Update an OAuth client
+      tags:
+      - usersService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/OAuthClientInput"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete an OAuth client
+      tags:
+      - usersService
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+    ValidationError:
+      description: Validation error response
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                example:
+                  field_name:
+                  - The field_name field is required.
+              status:
+                type: boolean
+                example: true
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      example: Forbidden message
+              status:
+                type: boolean
+                example: true
+  parameters:
+    page:
+      name: page
+      in: query
+      description: current page
+      required: false
+      schema:
+        type: integer
+        default: 1
+      example: 1
+    list:
+      name: list
+      in: query
+      description: how many items should be per page
+      required: false
+      schema:
+        type: number
+        default: 20
+      example: 10
+    userId:
+      name: userId
+      in: path
+      description: User id
+      required: true
+      schema:
+        type: integer
+    searchEmail:
+      name: email
+      in: query
+      required: false
+      schema:
+        type: string
+      example: rar.stas@gmail.com
+    searchFirstName:
+      name: firstName
+      in: query
+      required: false
+      schema:
+        type: string
+      example: Stas
+    searchLastName:
+      name: LastName
+      in: query
+      required: false
+      schema:
+        type: string
+      example: Raranetskyi
+    departmentId:
+      name: departmentId
+      in: path
+      description: Department id
+      required: true
+      schema:
+        type: string
+    roleId:
+      name: roleId
+      in: path
+      description: Role id
+      required: true
+      schema:
+        type: string
+    field:
+      name: field
+      in: path
+      description: field code
+      required: true
+      schema:
+        type: string
+    value:
+      name: value
+      in: path
+      description: list value code
+      required: true
+      schema:
+        type: string
+    active:
+      name: active
+      in: query
+      description: Active
+      required: false
+      schema:
+        type: boolean
+    createdAt:
+      name: created_at[][]
+      in: query
+      required: false
+      style: deepObject
+      explode: true
+      schema:
+        type: array
+        items:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: integer
+            minimum: 0
+    filterUserId:
+      name: userId
+      in: query
+      description: User id
+      required: false
+      schema:
+        type: integer
+    permissions:
+      name: permissions[]
+      in: query
+      description: Filter results by specified permissions. Multiple values can be
+        provided.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          type: string
+          enum:
+          - crm
+          - activities
+          - tasks
+          - comments
+          - company
+          - newsfeed
+          - messenger
+          - groups
+          - files
+          - email
+      example:
+      - tasks
+      - crm
+    name:
+      name: name
+      in: query
+      description: Name
+      required: false
+      schema:
+        type: string
+    incomingWebhookId:
+      name: incomingWebhookId
+      in: path
+      description: Incoming Webhook id
+      required: true
+      schema:
+        type: integer
+    webhookId:
+      name: webhookId
+      in: path
+      description: Outgoing Webhook id
+      required: true
+      schema:
+        type: integer
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        firstName:
+          type: string
+          example: Stas
+        lastName:
+          type: string
+          example: Raranetskyi
+        patronymic:
+          type: string
+          example: ''
+        position:
+          type: string
+          example: CTO
+        specialization:
+          type: string
+          example: Specialist
+        country:
+          type: string
+          example: Ukraine
+        city:
+          type: string
+          example: Kiyv
+        avatar:
+          type: string
+          example: "/storage/avatars/c4ca423/avatar.jpeg"
+        aboutMyself:
+          type: string
+          example: about me
+        active:
+          type: boolean
+        registered:
+          type: boolean
+          example: true
+        birthday:
+          "$ref": "#/components/schemas/Date"
+        dateOfDismiss:
+          "$ref": "#/components/schemas/Date"
+        showBirthYear:
+          type: boolean
+          default: false
+          example: true
+        email:
+          "$ref": "#/components/schemas/multipleEmail"
+        phone:
+          "$ref": "#/components/schemas/Phone"
+        roles:
+          "$ref": "#/components/schemas/Roles"
+        departmentsIds:
+          type: array
+          items:
+            type: string
+          example:
+          - '1'
+          - '2'
+        socialMedia:
+          "$ref": "#/components/schemas/SocialMedia"
+        emailInvitation:
+          type: boolean
+          example: true
+        dateOfInvitation:
+          "$ref": "#/components/schemas/Date"
+    Meta:
+      type: object
+      properties:
+        currentPage:
+          type: number
+          example: 1
+        from:
+          type: number
+          example: 1
+        lastPage:
+          type: number
+          example: 1
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              url:
+                type: string
+                example: 
+              label:
+                type: string
+                example: Previous
+              active:
+                type: boolean
+                example: false
+        path:
+          type: string
+          example: https://domain.uspacy.ua/groups/v1/groups
+        perPage:
+          type: number
+          example: 20
+        to:
+          type: number
+          example: 2
+        total:
+          type: number
+          example: 2
+    UpdateUserDto:
+      type: object
+      properties:
+        email:
+          "$ref": "#/components/schemas/Email"
+        firstName:
+          type: string
+          example: Stas
+        lastName:
+          type: string
+          example: Raranetskyi
+        patronymic:
+          type: string
+        position:
+          type: string
+        specialization:
+          type: string
+          example: Specialist
+        country:
+          type: string
+          example: Ukraine
+        city:
+          type: string
+          example: Kiyv
+        aboutMyself:
+          type: string
+          example: about me
+        phone:
+          "$ref": "#/components/schemas/Phone"
+        birthday:
+          "$ref": "#/components/schemas/Date"
+        showBirthYear:
+          type: boolean
+          default: false
+          example: true
+        active:
+          type: boolean
+        socialMedia:
+          "$ref": "#/components/schemas/SocialMedia"
+    UpdateRolesDto:
+      allOf:
+      - "$ref": "#/components/schemas/Roles"
+    UpdateUserPosition:
+      type: object
+      properties:
+        position:
+          type: string
+      example:
+        position: new position
+    personalSettings:
+      type: object
+      properties:
+        nameFormat:
+          type: string
+          example: first-last
+        lang:
+          "$ref": "#/components/schemas/SystemAvailableLangs"
+        timeFormat:
+          type: string
+          example: 24-hours
+        dateFormat:
+          type: string
+          example: hh:mm:ss
+        timezone:
+          type: string
+          example: Kiev +2
+        firstDay:
+          type: string
+          example: monday
+        themeAccentColor:
+          type: string
+          example: "#ff0000"
+        themeDecor:
+          type: string
+          enum:
+          - standard
+          - framed
+        themeName:
+          type: string
+          enum:
+          - dark
+          - light
+          - highlighted
+    TwoFactorStatus:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+    TwoFactorStatusDisabled:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Two-factor authentication was successfully disabled
+    TwoFactorEnable:
+      type: object
+      required:
+      - step
+      properties:
+        step:
+          type: string
+          enum:
+          - get-qr-code
+          - verify-secret
+        code:
+          type: string
+          example: '555406'
+          description: Available on a second step (check-code)
+    TwoFactorGetQr:
+      type: object
+      properties:
+        secretKey:
+          type: string
+          example: RWPIRBJCIUJITLPC
+        qrCodeUri:
+          type: string
+          example: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAACWCAIAAACzY+a1AAAACXBIWXMAAA7EAAAOxAGVKw4bAAAIIUlEQVR4nO2dwY7zNgyEm6Lv/8rbgy8CiJn9hkr+gg3ntLBlio41Ijl0sq+fn5+/FpPx93/twOIW+wjHYx/heOwjHI99hOOxj3A89hGOxz7C8dhHOB7/+NOv1wsaelQeNf48q/Sg86waedpXM1YL3nI9S+6xjuf+1Hvx8ArasnA8fmHhA78KyGrynDhn8UxVvp12FA+Iz5wx3gK3fP/ZLgvHA7HwAVnd6uxzrVqD59lzvGJqHUNmJDsBicec08pzP5KMP7EsHI+AhQSKJT6u8CiY5pM+MnnLanZuoe4xn+jOLgvH480sPOGjjgKp4U779Xi1Rux7Bqsxvi5UO9B7ubgsHI+AhWTt+Gih1n4v/1SW1ew+BvN78XP5PYPHZo5l4XggFnI17wFRJvn43t+n54pDveNpTen9ST/bimXheLzemx1x5nElM60avTU/Y52XHPcWuEbTw7JwPAIW9jpz50hiR43nK5pEF9I7rNZ4pZtGO/L5KCwLxwOxMF0XqULv9ZGU/cSysu8tqPH+8+nFYB53l4XjEbw7Q/b3m6zSrzjSKexVXVyjqeP5fuOv4nVkxbJwPOJORY9VamWljPG9Au8h4ai6I6/3qnmJV/dYFo7HLywk65GsvgoSRW6qQ+ID6YQQNvuuC9eAeuxcFo7H1dvc9yzxNZbP3Lyd6ifZDzhvSKXoWVtn9zMqLAvH4w1d+3THr8drjqpYRfoP3OdzDNeA1Fk/L4/9aURcFo5H3C/s6YG8g5HqpcSTm/1D3YUf433z2E7F16GpkSr2kLXGdQ3SN6h+9vRGsva9P573ZP/YuvBLEX+/UOWQJwiTuK6v5q1z9dRREr+J/z5G+py8YvuFX4S3vTtzHqnjb7QV5UnPc55PvstnrtASaxXLwvGI3+YmlZyPIn5V9lQM0mskq57XiPUsUT5JBkBmPLEsHI9fYmGqcAYTA2aruc6r0i4B8SpluVeUqv37MSeWheMRd+15FVXHk3rLX1W9Igpt6j+J1jxzPq/19nlMPbEsHA+kkSp15hyjruX2SaeCW/ao2ibfIar/1cN6Vik79/eyLByP5rd80zXreebt8z5G9dkrmYrxJA9XFkikJFoxZ+eycDzibzbxGpErFKTy4+or71F4pD0EHr95HUmwLByPj3ynItX7ecRSFWFvFjWjupbsN0TN4XsGwbJwPIJY6HXLXhzq5WO8jkzrPD8mjWdpx8Zn3QrLwvEIOhW9nkDaZ/A+oFsCmTCP1t4Hrt1UH5SdNDouC8cjUGeqYqLOKgsVvatIpegtEFQNJY189Sy3wPeeZeF4NGPhiTQWkohC4i7xJGUhyUIr+K5wb7liWTgeTY2U1231uJ8ltU+0Su5bT1e6qSP9fS0LvwLxN5tI10KNryPJHsCjGvGN+HOOVB6mSib3LY3iy8LxQG+w+TXS61d4Tn+itque1LnUkTS++mqS+MZZviwcj+a3fE/wNZt2RdIeyH20VvZ7nY0TXBNedebrEMTCB+pvf1UdTzjNewj8uALvL/q8kTDY+0byjBPLwvF4wxtsfvx5VdqTS+14fnB9lcxIeg7qrBqj7CwL/+dAnYoTPY1RjeQxhnfsbtCrCOv4+4x668IvQvwGG1kjXK9Rxznbeup+taOs+Tuq1pQ/CmmHpGJZOB5X/8uXZ6q+RkyRxj/PaaIDkxhJKlrVD1FXbUb6FQh+g02tCL9m02rvPufk9R+5l5u5HvCcthfRl4XjEX/X/kQvA/TdAB8tzpGnTQ+ir5K61vc7U0/87rV14Reh+Tb3iV5l4+s8Zbn6w73lVSmxc3Kxzl79JxG6h2XheFypMz09nttJ9Q6e9xKfSVdEeVvtpPa9hRPLwvFo/vpT/fs+cyPW1Ph6lV+5PuP1s1T0uhA33YkTy8LxaMbCB0SXqSNJBkvWdZ1R+UzuriKN2QppdEz9XxaOR/wL+TfMU2PqLP5symN/R/4u0nv0uxRBGhGXheMRvDvT2/frWWKBc7Ee6bGzV8P1skpSa57+eywLxyP+hfxelXOjlfB5yVXpXAqpMuXnqnZ4jbssHI/4PdITXBtM+xhp1pryUt1FnZFrs/xzSGtcj2XheMRvsPHqh+ddZKWn6GV33pqP7mp2omedam2a3y4LxyP4bzE30cJbU2N6driWWzsVavbUK16z+jsiXFwWjkfz3Zm6gjwb6jqqV/nKz4PUUrw65PGYKyxc50pzgmXheHzwOxU8R63gio+KKMpDtX+kKlUa+/muoMYrLAvH4+oX8h8QFUYd8SPr7LyfQHyrx6tX/lrvYarQkp2mYlk4Hs3/a8/3cd6fSzsJdWRPz0wV1zT35l5V+6vOfAWC90h5H4szj8BfxfsY9Wy1oEbWz0HNpWbxI0l2rbAsHI+r3+bmuRaxXO0T3GgrZF7eneAZAPeHYFk4HkFGisxZvp5jPrG6SWbocZ9pe3+Ib1wzerAsHI/gV4E9VNaqRp72+RGVFae5sfKT6yO8pjzt+LlS/j1YFo5H8LszCopzvM9wHx1Tz3ns8XGX18rEt15vZ1k4Hlf/OY1r8zdn1Yzp2XPMeXf+jk7wfoVCb8/wWBaOx1XXvgcSh9Qa51GHx0viZ/U2rT7V3ZGq0WNZOB4fZyGpe3gsPKFY4nsaRAVNdSU1L1GAeYWqsCwcj4CFZEWkfYy0IvR2lAXeaySqiprR7x9pPObRcVk4HlffLzzB6yQfCXqVH1d5eFWadi28JwrEvseycDze3C9c/HksC8djH+F47CMcj32E47GPcDz2EY7HPsLx2Ec4HvsIx+NfuxthdynJNh4AAAAASUVORK5CYII=
+    getUsersByField:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+          example:
+          - '1'
+          - '2'
+    Department:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        description:
+          type: string
+          example: Test department
+        name:
+          type: string
+          example: Frontend department
+        headId:
+          type: string
+          example: 1
+        parentDepartmentId:
+          type: string
+          default: 
+          example: 1
+        usersIds:
+          type: string
+          example:
+          - '1'
+          - '2'
+        roles:
+          "$ref": "#/components/schemas/Roles"
+    DepartmentPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Frontend department
+        headId:
+          type: string
+          example: 1
+        description:
+          type: string
+          example: example
+        parentDepartmentId:
+          type: string
+          default: ''
+          example: 1
+    UserIds:
+      type: array
+      items:
+        type: string
+      example:
+      - '1'
+      - '2'
+    PermissionsList:
+      type: object
+      properties:
+        create:
+          type: string
+          example:
+          - crm.lead.create.allowed
+          - crm.contact.create.allowed
+          - crm.company.create.allowed
+          - crm.deal.create.allowed
+          - crm.invoice.create.allowed
+          - crm.product.create.allowed
+          - crm.activity.create.allowed
+          - hrm.hiring.create.allowed
+          - hrm.candidate.create.allowed
+          - hrm.department.create.allowed
+          - hrm.employee.create.allowed
+          - tasks.task.create.allowed
+          - tasks.board.create.allowed
+          - tasks.template.create.allowed
+        view:
+          type: string
+          example:
+          - crm.lead.view.allowed
+          - crm.lead.view.department
+          - crm.lead.view.mine
+          - crm.contact.view.allowed
+          - crm.contact.view.department
+          - crm.contact.view.mine
+          - crm.company.view.allowed
+          - crm.company.view.mine
+          - crm.deal.view.allowed
+          - crm.deal.view.mine
+          - crm.invoice.view.allowed
+          - crm.invoice.view.mine
+          - crm.product.view.allowed
+          - crm.activity.view.allowed
+          - crm.activity.view.mine
+          - hrm.hiring.view.allowed
+          - hrm.candidate.view.allowed
+          - hrm.department.view.allowed
+          - hrm.employee.view.allowed
+          - hrm.employee.view.mine
+          - tasks.task.view.allowed
+          - tasks.task.view.department
+          - tasks.task.view.mine
+          - tasks.board.view.allowed
+          - tasks.board.view.department
+          - tasks.template.view.allowed
+          - tasks.template.view.department
+        edit:
+          type: string
+          example:
+          - crm.lead.edit.allowed
+          - crm.lead.edit.department
+          - crm.lead.edit.mine
+          - crm.contact.edit.allowed
+          - crm.contact.edit.department
+          - crm.contact.edit.mine
+          - crm.company.edit.allowed
+          - crm.company.edit.mine
+          - crm.deal.edit.allowed
+          - crm.deal.edit.mine
+          - crm.invoice.edit.allowed
+          - crm.invoice.edit.mine
+          - crm.product.edit.allowed
+          - crm.activity.edit.allowed
+          - crm.activity.edit.mine
+          - hrm.hiring.edit.allowed
+          - hrm.candidate.edit.allowed
+          - hrm.department.edit.allowed
+          - hrm.employee.edit.allowed
+          - hrm.employee.edit.mine
+          - tasks.task.edit.allowed
+          - tasks.task.edit.department
+          - tasks.task.edit.mine
+          - tasks.board.edit.allowed
+          - tasks.board.edit.mine
+          - tasks.template.edit.allowed
+          - tasks.template.edit.mine
+          - news_feed.news.edit.allowed
+        delete:
+          type: string
+          example:
+          - crm.lead.delete.allowed
+          - crm.contact.delete.allowed
+          - crm.company.delete.allowed
+          - crm.deal.delete.allowed
+          - crm.invoice.delete.allowed
+          - crm.product.delete.allowed
+          - crm.activity.delete.allowed
+          - crm.activity.delete.mine
+          - hrm.hiring.delete.allowed
+          - hrm.candidate.delete.allowed
+          - hrm.department.delete.allowed
+          - hrm.employee.delete.allowed
+          - tasks.task.delete.allowed
+          - tasks.task.delete.mine
+          - tasks.board.delete.allowed
+          - tasks.board.delete.mine
+          - tasks.template.delete.allowed
+          - tasks.template.delete.mine
+          - news_feed.news.delete.allowed
+        export:
+          type: string
+          example:
+          - crm.lead.export.allowed
+          - crm.contact.export.allowed
+          - crm.company.export.allowed
+          - crm.deal.export.allowed
+          - crm.invoice.export.allowed
+          - crm.product.export.allowed
+          - crm.activity.export.allowed
+          - hrm.hiring.export.allowed
+          - hrm.candidate.export.allowed
+          - hrm.department.export.allowed
+          - hrm.employee.export.allowed
+          - tasks.task.export.allowed
+          - tasks.template.export.allowed
+    RoleList:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 1
+        title:
+          type: string
+          example: Admin
+        code:
+          type: string
+          example: ADMIN
+        userlist:
+          "$ref": "#/components/schemas/Userlist"
+        departmentlist:
+          "$ref": "#/components/schemas/Departmentlist"
+    RoleStore:
+      type: object
+      required:
+      - title
+      properties:
+        title:
+          type: string
+          example: Admin
+        code:
+          type: string
+          example: ADMIN
+        permissions:
+          "$ref": "#/components/schemas/PermissionsStore"
+    NewRoleList:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 1
+        title:
+          type: string
+          example: Admin
+        code:
+          type: string
+          example: ADMIN
+        userList:
+          type: array
+        departmentList:
+          type: array
+        permissions:
+          "$ref": "#/components/schemas/PermissionsAction"
+    PermissionsAction:
+      type: object
+      properties:
+        create:
+          type: string
+          example:
+          - crm.lead.create.mine
+          - crm.lead.create.allowed
+          - crm.lead.create.department
+        view:
+          type: string
+          example:
+          - crm.lead.view.mine
+          - crm.lead.view.allowed
+          - crm.lead.view.department
+        edit:
+          type: string
+          example:
+          - crm.lead.edit.mine
+          - crm.lead.edit.allowed
+          - crm.lead.edit.department
+        delete:
+          type: string
+          example:
+          - crm.lead.delete.mine
+          - crm.lead.delete.allowed
+          - crm.lead.delete.department
+        export:
+          type: string
+          example:
+          - crm.lead.export.mine
+          - crm.lead.export.allowed
+          - crm.lead.export.department
+    RoleUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          example: Admin
+        permissions:
+          "$ref": "#/components/schemas/PermissionsStore"
+    InvitesStore:
+      type: array
+      items:
+        "$ref": "#/components/schemas/InviteExample"
+      example:
+      - email: stark@gmail.com
+        firstName: Tony
+        lastName: Stark
+      - email: benner@gmail.com
+        firstName: Bruce
+        lastName: Benner
+    InvitesBatchStore:
+      type: array
+      items:
+        type: string
+      example:
+      - stark@gmail.com
+      - benner@gmail.com
+    Success:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: success
+    Field:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Source
+        code:
+          type: string
+          example: source
+        required:
+          type: boolean
+          example: false
+        editable:
+          type: boolean
+          example: true
+        show:
+          type: boolean
+          example: true
+        hidden:
+          type: boolean
+          example: false
+        multiple:
+          type: boolean
+          example: false
+        fieldSectionId:
+          type: integer
+          example: 11
+        default_value:
+          type: string
+          example: value
+        tooltip:
+          type: string
+          example: example
+        type:
+          type: string
+          example: entity_reference
+        entity_reference_id:
+          type: integer
+          example: 123
+        sort:
+          type: integer
+          example: 90
+    SourceList:
+      properties:
+        title:
+          type: string
+          example: Shop
+        value:
+          type: string
+          example: shop
+        color:
+          type: string
+          example: "#6AD01F"
+        sort:
+          type: integer
+          example: 20
+        selected:
+          type: boolean
+          example: true
+      example:
+      - title: Shop
+        value: shop
+        color: ''
+        sort: 10
+        selected: true
+      - title: Site
+        value: site
+        color: ''
+        sort: 20
+        selected: false
+    FieldSection:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: contacts
+        entity_table:
+          type: string
+          example: users
+        hidden:
+          type: boolean
+          example: false
+        sort:
+          type: integer
+          example: 10
+    IncomingWebhook:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 14
+        name:
+          type: string
+          example: CRM + Tasks
+        active:
+          type: boolean
+          example: true
+          default: false
+        user_id:
+          type: integer
+          example: 1
+        created_at:
+          type: integer
+          example: 1732739313
+        updated_at:
+          type: integer
+          example: 1732739313
+        permissions:
+          type: array
+          description: List of permissions associated with the webhook.
+          items:
+            type: object
+            properties:
+              service:
+                type: string
+                enum:
+                - crm
+                - activities
+                - tasks
+                - comments
+                - company
+                - newsfeed
+                - messenger
+                - groups
+                - files
+                - email
+                description: The service that the webhook has permission for.
+            required:
+            - service
+          example:
+          - service: crm
+          - service: tasks
+        webhook_url:
+          type: string
+          format: uri
+          example: https://domain.uspacy.ua/company/v1/incoming_webhooks/run/biUPE8eDUqfZoguv03AqISYEWkSd6BZD
+    IncomingWebhookDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: CRM + Tasks
+        active:
+          type: boolean
+          example: true
+          default: false
+        permissions:
+          type: array
+          description: List of permissions associated with the webhook.
+          items:
+            type: object
+            properties:
+              service:
+                type: string
+                enum:
+                - crm
+                - activities
+                - tasks
+                - comments
+                - company
+                - newsfeed
+                - messenger
+                - groups
+                - files
+                - email
+                description: The service that the webhook has permission for.
+            required:
+            - service
+          example:
+          - service: crm
+          - service: tasks
+    MassDeleteIncomingWebhookDto:
+      type: object
+      properties:
+        ids:
+          description: Array of Incoming Webhooks IDs
+          schema:
+            type: array
+            items:
+              type: integer
+          example:
+          - 1
+          - 2
+          - 3
+    OutgoingWebhook:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 16
+        url:
+          type: string
+          format: uri
+          example: https://my-webhook-domain/?param=uspacy
+          description: Should be unique per portal
+        active:
+          type: boolean
+          example: true
+          default: false
+        user_id:
+          type: integer
+          example: 1
+        confirmed:
+          type: boolean
+          example: true
+          default: false
+        created_at:
+          type: integer
+          example: 1732739313
+        updated_at:
+          type: integer
+          example: 1732739313
+        events:
+          type: array
+          items:
+            "$ref": "#/components/schemas/OutgoingWebhookEvent"
+    CreateOutgoingWebhookDto:
+      type: object
+      required:
+      - url
+      - events
+      properties:
+        url:
+          type: string
+          format: uri
+          example: https://my-webhook-domain/?param=uspacy
+          description: Should be unique per portal
+        active:
+          type: boolean
+          example: true
+          default: false
+        events:
+          type: array
+          items:
+            "$ref": "#/components/schemas/OutgoingWebhookEvent"
+    MassDeleteOutgoingWebhookDto:
+      type: object
+      required:
+      - ids
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+          example:
+          - 1
+          - 2
+          - 3
+    OAuthClientInput:
+      type: object
+      required:
+      - name
+      - permissions
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        permissions:
+          type: array
+          description: Permission strings in the form `<module>.<entity>.<action>`
+            where action is one of create/view/edit/delete.
+          items:
+            type: string
+            example: crm.leads.view
+    Date:
+      type: number
+      description: timestamp in seconds
+      default: 0
+      example: 1654180120
+    multipleEmail:
+      type: array
+      items:
+        properties:
+          id:
+            type: string
+            example: 01gdnpddf5xgzxqvcn4x83mc2s
+          type:
+            type: string
+            example: main
+          value:
+            type: string
+            example: stark@gmail.com
+          main:
+            type: boolean
+            example: true
+      example:
+      - id: ''
+        type: main
+        value: stark@gmail.com
+        main: true
+      - id: 01gdnpddf5xgzxqvcn4x83mc2s
+        type: work
+        value: benner@gmail.com
+        main: false
+    Phone:
+      type: array
+      items:
+        properties:
+          id:
+            type: string
+            example: 01gdnpddf5xgzxqvcn4x83mc2s
+          type:
+            type: string
+            enum:
+            - WORK
+            - MOBILE
+            - HOME
+            example: WORK
+          value:
+            type: string
+            example: "+380123456789"
+    Roles:
+      type: array
+      items:
+        type: string
+      example:
+      - OWNER
+      - Employee
+      - ADMIN
+    SocialMedia:
+      type: array
+      items:
+        properties:
+          id:
+            type: string
+            example: 01gdnpddf5xgzxqvcn4x83bn2s
+          name:
+            type: string
+            example: facebook
+          link:
+            type: string
+            example: https://www.facebook.com
+    Email:
+      type: string
+      example: rar.stas@gmail.com
+    SystemAvailableLangs:
+      type: string
+      enum:
+      - en-US
+      - pt-BR
+      - pl
+      - es-ES
+      - uk
+    Userlist:
+      type: array
+      items:
+        "$ref": "#/components/schemas/UserForRole"
+    Departmentlist:
+      type: array
+      items:
+        "$ref": "#/components/schemas/DepartmentForRole"
+    PermissionsStore:
+      type: array
+      items:
+        type: string
+      example:
+      - crm.lead.edit.mine
+      - crm.lead.delete.allowed
+      - crm.lead.edit.department
+    InviteExample:
+      type: object
+      required:
+      - email
+      properties:
+        email:
+          type: string
+          example: stark@gmail.com
+        firstName:
+          type: string
+          example: Tony
+        lastName:
+          type: string
+          example: Stark
+    OutgoingWebhookEvent:
+      type: object
+      required:
+      - service
+      - type
+      - actions
+      properties:
+        service:
+          type: string
+          enum:
+          - crm
+          - tasks
+          - news_feed
+          - comments
+          example: crm
+        type:
+          type: string
+          enum:
+          - post
+          - comment
+          - task
+          - entity_crm
+          example: entity_crm
+        table_name:
+          type: string
+          nullable: true
+          example: leads
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+            - create
+            - update
+            - delete
+            - update_stage
+    UserForRole:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 1
+        firstName:
+          type: string
+          example: Stas
+        lastName:
+          type: string
+          example: Raranetskyi
+        avatar:
+          type: string
+          example: path to avatar
+        dateUpdate:
+          "$ref": "#/components/schemas/Date"
+    DepartmentForRole:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 1
+        name:
+          type: string
+          example: Employee
+        dateUpdate:
+          "$ref": "#/components/schemas/Date"

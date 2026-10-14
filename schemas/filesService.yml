@@ -1,0 +1,423 @@
+---
+openapi: 3.1.0
+info:
+  title: Files service
+  version: v1
+servers:
+- url: https://{domain}.uspacy.ua
+  description: Ukrainian server
+- url: https://{domain}.uspacy.eu
+  description: EU server
+- url: https://{domain}.uspacy.com.br
+  description: Brazilian server
+- url: https://{domain}.uspacy.com
+  description: International server
+tags:
+- name: filesService
+paths:
+  "/files/v1/files":
+    get:
+      summary: Lists the file info
+      description: Lists the file info
+      tags:
+      - filesService
+      parameters:
+      - "$ref": "#/components/parameters/entityType"
+      - "$ref": "#/components/parameters/entityId"
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/FileInfoDto"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Upload one or more files
+      description: Upload one or more files
+      tags:
+      - filesService
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              "$ref": "#/components/schemas/UploadContainer"
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/FileInfoDto"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/files/v1/files?uploadId":
+    get:
+      summary: Lists the file info
+      description: Lists the file info
+      tags:
+      - filesService
+      parameters:
+      - in: query
+        name: uploadId
+        description: 'Use this parameter instead of `entityType` and `entityId` to
+          list the upload bundle
+
+'
+        schema:
+          type: string
+          format: uuid
+        required: true
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/FileInfoDto"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/files/v1/files?entityIds[]":
+    get:
+      summary: Lists the file info
+      description: Lists the file info
+      tags:
+      - filesService
+      parameters:
+      - "$ref": "#/components/parameters/entityType"
+      - "$ref": "#/components/parameters/entityIds"
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      entityId:
+                        type: array
+                        items:
+                          "$ref": "#/components/schemas/FileInfoDto"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/files/v1/files/{fileId}":
+    patch:
+      summary: Update file by id
+      description: Update the `entity_id` for one file
+      tags:
+      - filesService
+      parameters:
+      - in: path
+        name: fileId
+        schema:
+          oneOf:
+          - type: integer
+            format: int64
+          - type: string
+            format: uuid
+        required: true
+        description: Numeric ID of the file to update or the UUID of the upload group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entityId:
+                  type: integer
+                  format: int64
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/FileInfoDto"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete file by id
+      description: Removes the uploaded file and info about it
+      tags:
+      - filesService
+      parameters:
+      - in: path
+        name: fileId
+        schema:
+          type: integer
+          format: int64
+        required: true
+        description: Numeric ID of the file to remove
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/files/v1/files?entityType&entityId":
+    patch:
+      summary: Update files by entity
+      description: |
+        Update the `entity_id` for a group of files determined by `entityType` and `entityId`
+
+        It's okay to specify the parameters in the request body instead of query.
+
+        At the moment this is used internally to bind earlier uploaded files to an entity
+      tags:
+      - filesService
+      parameters:
+      - "$ref": "#/components/parameters/entityType"
+      - "$ref": "#/components/parameters/entityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entityId:
+                  type: integer
+                  format: int64
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/FileInfoDto"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete files by entity
+      description: |
+        Removes the multiple files bound to the entity
+
+        At the moment this is used internally to sync of files removal with posts
+      tags:
+      - filesService
+      parameters:
+      - "$ref": "#/components/parameters/entityType"
+      - "$ref": "#/components/parameters/entityId"
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/files/v1/files/mass_edit":
+    patch:
+      summary: Bulk update files
+      description: Updates the entity binding (and/or creator) of multiple files at
+        once.
+      tags:
+      - filesService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - ids
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                entity_type:
+                  type: string
+                entity_id:
+                  type: integer
+                creator_id:
+                  type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/FileInfoDto"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/files/v1/totals/size":
+    get:
+      summary: Get total files size
+      description: Returns the total size of the portal's uploaded files and the size
+        limit allowed by the current tariff.
+      tags:
+      - filesService
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      size:
+                        type: integer
+                        description: Total used size in bytes
+                      limit:
+                        type: integer
+                        description: Allowed size for the tariff in bytes
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+  parameters:
+    entityType:
+      in: query
+      name: entityType
+      schema:
+        "$ref": "#/components/schemas/EntityTypes"
+      description: Entity type name
+    entityId:
+      in: query
+      name: entityId
+      schema:
+        type: integer
+        format: int64
+      required: true
+      description: Entity ID
+    entityIds:
+      in: query
+      name: entityIds
+      description: 'Use this parameter instead of `entityId` to list files for multiple
+        entities at once. The response differs in this case.
+
+'
+      schema:
+        type: array
+        items:
+          type: integer
+          format: int64
+      required: true
+  schemas:
+    FileInfoDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        entityType:
+          allOf:
+          - "$ref": "#/components/schemas/EntityTypes"
+          - example: post
+        entityId:
+          type: integer
+          format: int64
+          example: 1
+        uploadId:
+          type: string
+          format: uuid
+          example: 369c4620-adee-4526-a0d8-a1db20bcf5b2
+        originalFilename:
+          type: string
+          example: sample.jpg
+        lastModified:
+          type: integer
+          format: int64
+          example: 1664629542
+        size:
+          type: integer
+          format: int64
+          example: 123456
+        url:
+          type: string
+          example: https://aws.s3.amazonaws.com/my-bucket/61/dd/61ddc0045c05ba7537b63e63184b9203.jpg
+    UploadContainer:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            type: string
+            format: binary
+        entityType:
+          "$ref": "#/components/schemas/UploadEntityTypes"
+        entityId:
+          type: integer
+          format: int64
+      required:
+      - files
+      - entityType
+    EntityTypes:
+      type: string
+      enum:
+      - comment
+      - post
+      - task
+    UploadEntityTypes:
+      oneOf:
+      - type: string
+        enum:
+        - comment
+        - post
+        - task
+        - product
+      - type: string
+        pattern: "^[a-zA-Z0-9_\\-]+$"
+      description: |
+        Entity type name. You can use one of the predefined values (comment, post, task, product) or provide any custom string value matching the pattern.

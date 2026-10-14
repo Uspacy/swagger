@@ -237,6 +237,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/errorMessage"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/errorMessage"
 
   parameters:
     entityIds:
@@ -553,6 +559,34 @@ paths:
         - bearerAuth: []
 
   /comments/v1/comments/{commentId}:
+    get:
+      operationId: CommentsController_getComment
+      summary: Get a single comment
+      description: Retrieves a single comment by its unique identifier.
+      parameters:
+        - in: path
+          name: commentId
+          schema:
+            type: integer
+            format: int64
+          required: true
+          description: The unique identifier of the comment
+          example: 45
+      responses:
+        "200":
+          description: The requested comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentServiceDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      tags:
+        - comments
+      security:
+        - bearerAuth: []
     patch:
       operationId: CommentsController_updateComment
       summary: Update a comment
@@ -615,6 +649,83 @@ paths:
       security:
         - bearerAuth: []
 
+  /comments/v1/comments/{commentId}/pin:
+    patch:
+      operationId: CommentsController_pinComment
+      summary: Pin or unpin a comment
+      description: Pins or unpins a comment. Pinned comments are surfaced at the top of the thread.
+      parameters:
+        - in: path
+          name: commentId
+          schema:
+            type: integer
+            format: int64
+          required: true
+          description: The unique identifier of the comment
+          example: 45
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - pinned
+              properties:
+                pinned:
+                  type: boolean
+                  description: Whether the comment should be pinned
+            example:
+              pinned: true
+      responses:
+        "200":
+          description: Updated comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentServiceDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      tags:
+        - comments
+      security:
+        - bearerAuth: []
+
+  /comments/v1/comments/read:
+    post:
+      operationId: CommentsController_readComments
+      summary: Mark comments as read
+      description: Marks the given comments as read for the current user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - comment_ids
+              properties:
+                comment_ids:
+                  type: array
+                  items:
+                    type: integer
+                  description: IDs of the comments to mark as read
+            example:
+              comment_ids: [45, 46, 47]
+      responses:
+        "200":
+          description: Comments marked as read
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      tags:
+        - comments
+      security:
+        - bearerAuth: []
+
   /comments/v1/comments?entityType&entityId:
     delete:
       operationId: CommentsController_deleteCommentsByEntity
@@ -629,6 +740,65 @@ paths:
       responses:
         "204":
           description: All comments for the entity deleted successfully
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      tags:
+        - comments
+      security:
+        - bearerAuth: []
+
+  /comments/v1/list_comments:
+    get:
+      operationId: CommentsController_listComments
+      summary: Get flat comments list
+      description: >
+        Returns a flat (non-threaded) list of comments matching the given filters.
+        Accepts the same query parameters as the main comments list and additionally
+        supports filtering by `pinned` state and free-text search via `q`.
+      parameters:
+        - name: entity_type
+          in: query
+          schema:
+            $ref: "#/components/parameters/entityType/schema"
+          example: post
+        - $ref: "#/components/parameters/entityId"
+        - $ref: "#/components/parameters/entityIds"
+        - name: list
+          in: query
+          schema:
+            $ref: "#/components/parameters/list/schema"
+          example: 20
+        - name: pinned
+          in: query
+          description: Filter by pinned state
+          schema:
+            type: boolean
+        - name: q
+          in: query
+          description: Free-text search within the comment message
+          schema:
+            type: string
+        - name: sort_by
+          in: query
+          description: Sorting options
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        "200":
+          description: Flat list of comments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/CommentServiceDto"
+                        - $ref: "#/components/schemas/CommentExtrasServiceDto"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
       tags:

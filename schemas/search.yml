@@ -43,6 +43,50 @@ definitions:
         example: Describe swagger api for
         type: string
     type: object
+  Lead:
+    properties:
+      id:
+        example: 2
+        type: integer
+      title:
+        example: Лід
+        type: string
+      owner:
+        example: "123"
+    type: object
+  Deal:
+    properties:
+      id:
+        example: 4
+        type: integer
+      title:
+        example: facebook buying
+        type: string
+      owner:
+        example: "111"
+    type: object
+  Contact:
+    properties:
+      id:
+        example: 1
+        type: integer
+      title:
+        example: Petro Pshenichniy
+        type: string
+      owner:
+        example: "548"
+    type: object
+  Company:
+    properties:
+      id:
+        example: 15
+        type: integer
+      title:
+        example: Monobank
+        type: string
+      owner:
+        example: "520"
+    type: object
   Task:
     properties:
       body:
@@ -91,20 +135,41 @@ definitions:
             items:
               $ref: '#/definitions/User'
             type: array
+          leads:
+            items:
+              $ref: '#/definitions/Lead'
+            type: array
+          deals:
+            items:
+              $ref: '#/definitions/Deal'
+            type: array
+          contacts:
+            items:
+              $ref: '#/definitions/Contact'
+            type: array
+          companies:
+            items:
+              $ref: '#/definitions/Company'
+            type: array
         type: object
     type: object
 info:
   contact: {}
+  title: Search Backend
+  version: 1.0.0
 paths:
-  /search:
+  /search/v1/search:
     get:
       consumes:
         - application/json
-      description: search data from few services
+      description: >-
+        Global search across multiple services. Returns matching tasks, users,
+        departments, groups, newsfeed posts, leads, deals, contacts and companies.
       parameters:
-        - description: name search by q
+        - description: search query
           in: query
           name: q
+          required: true
           type: string
       produces:
         - application/json

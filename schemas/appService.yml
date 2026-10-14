@@ -1,0 +1,296 @@
+---
+openapi: 3.1.0
+info:
+  title: Application service
+  version: v1
+servers:
+- url: https://{domain}.uspacy.ua
+  description: Ukrainian server
+- url: https://{domain}.uspacy.eu
+  description: EU server
+- url: https://{domain}.uspacy.com.br
+  description: Brazilian server
+- url: https://{domain}.uspacy.com
+  description: International server
+tags:
+- name: appService
+paths:
+  "/apps/v1/apps":
+    get:
+      summary: Get applications list.
+      description: Get applications list.
+      tags:
+      - appService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/App"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create app
+      description: Create app
+      tags:
+      - appService
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/CreateUpdateAppDto"
+              - type: object
+                properties:
+                  logo:
+                    type: string
+                    format: binary
+                    description: The file to upload.
+                required:
+                - name
+                - code
+                - short_description
+                - redirect_url
+                - callback_url
+                - developer_name
+                - logo
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - "$ref": "#/components/schemas/App"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+  "/apps/v1/apps/{app_id}":
+    patch:
+      summary: Update app data
+      description: Update app data
+      tags:
+      - appService
+      parameters:
+      - "$ref": "#/components/parameters/app_id"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/CreateUpdateAppDto"
+              - type: object
+                properties:
+                  logo:
+                    type: string
+                    format: binary
+                    description: The file to upload.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - "$ref": "#/components/schemas/App"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete app
+      description: Delete app
+      parameters:
+      - "$ref": "#/components/parameters/app_id"
+      tags:
+      - appService
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/apps/v1/apps/{app_id}/localizations":
+    post:
+      summary: Add an app localization
+      description: Adds a localized listing (name, description, developer info) for
+        a marketplace application in a given locale.
+      tags:
+      - appService
+      parameters:
+      - "$ref": "#/components/parameters/app_id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - locale
+              - name
+              - short_description
+              - logo
+              - developer_name
+              properties:
+                locale:
+                  type: string
+                  description: Locale code (one of the configured localization languages)
+                  example: uk
+                name:
+                  type: string
+                short_description:
+                  type: string
+                logo:
+                  type: string
+                  format: uri
+                description:
+                  type: string
+                instruction:
+                  type: string
+                tech_info:
+                  type: string
+                data_security:
+                  type: string
+                developer_name:
+                  type: string
+                developer_link:
+                  type: string
+                  format: uri
+      responses:
+        '200':
+          description: Created localization
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      example: Forbidden message
+              status:
+                type: boolean
+                example: true
+    ValidationError:
+      description: Validation error response
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                example:
+                  field_name:
+                  - The field_name field is required.
+              status:
+                type: boolean
+                example: true
+  parameters:
+    app_id:
+      name: app_id
+      in: path
+      description: App id
+      required: true
+      schema:
+        type: string
+  schemas:
+    App:
+      type: array
+      items:
+        type: object
+        properties:
+          id:
+            type: integer
+            example: 3
+          name:
+            type: string
+            example: Unitalk telelephony
+          code:
+            type: string
+            example: unitalk_integration
+          short_description:
+            type: string
+            example: Take customer interaction to the next level with industry-leading
+              telephony capabilities
+          position:
+            type: string
+            example: CTO
+          description:
+            type: string
+            example: 
+          logo:
+            type: string
+            example: bb/d6/bbd61f630cfebb0aaca6c90bd2a57eb7.svg
+          active:
+            type: boolean
+            example: true
+          paid:
+            type: boolean
+            example: false
+          price:
+            type: string
+            example: 
+          developer_name:
+            type: string
+            example: Mahoney
+          developer_link:
+            type: string
+            example: 
+    CreateUpdateAppDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Unitalk telelephony
+        code:
+          type: string
+          example: unitalk_integration
+        short_description:
+          type: string
+          example: Take customer interaction to the next level with industry-leading
+            telephony capabilities
+        redirect_url:
+          type: string
+          example: http://localhost:8080
+        callback_url:
+          type: string
+          example: http://localhost:8080
+        developer_name:
+          type: string
+          example: Mahoney
+        developer_link:
+          type: string
+          example: https://blue-oyster.org

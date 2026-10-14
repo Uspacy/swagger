@@ -40,6 +40,10 @@ tags:
     description: Recycle bin for deleted CRM items
   - name: transfers
     description: User data transfers between CRM users
+  - name: analytics
+    description: Sales funnel analytics
+  - name: regions
+    description: Regions and localization references
 paths:
   /crm/v1/entity:
     get:
@@ -514,11 +518,89 @@ paths:
           $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
+  /crm/v1/entities/{entity}/lists/{field}/add:
+    parameters:
+      - $ref: "#/components/parameters/entity"
+      - $ref: "#/components/parameters/field"
+    post:
+      tags:
+        - fields
+      summary: Add a single list value
+      description: Appends a new value to a list-type field without replacing existing values. Admin only.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceList"
+            example:
+              title: Partner
+              value: partner
+              color: "#9C27B0"
+              sort: 40
+              selected: false
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /crm/v1/entities/{entity}/lists/{field}/file:
+    parameters:
+      - $ref: "#/components/parameters/entity"
+      - $ref: "#/components/parameters/field"
+    post:
+      tags:
+        - fields
+      summary: Import list values from a CSV file
+      description: Uploads a CSV file whose first column supplies the titles of new list values. The first row is treated as a header and skipped; duplicate titles are ignored.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: CSV file with list value titles in the first column
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: File not found in the request
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
   /crm/v1/entities/{entity}/lists/{field}/{value}:
     parameters:
       - $ref: "#/components/parameters/entity"
       - $ref: "#/components/parameters/field"
       - $ref: "#/components/parameters/value"
+    patch:
+      tags:
+        - fields
+      summary: Update a list item
+      description: Updates a single value of a list-type field. Admin only.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceList"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
     delete:
       tags:
         - fields
@@ -527,6 +609,75 @@ paths:
       responses:
         "204":
           description: No content
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /crm/v1/entities/{entity}/dependencies/{fieldDependency}:
+    parameters:
+      - $ref: "#/components/parameters/entity"
+      - name: fieldDependency
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: Field dependency ID
+    get:
+      tags:
+        - fields
+      summary: Get dependency values
+      description: Returns the allowed values of a dependent list field for a given parent (or child) value. Supply either `parent_value` or `child_value`.
+      parameters:
+        - name: parent_value
+          in: query
+          schema:
+            type: string
+          description: Parent field value to resolve child options for (required without child_value)
+        - name: child_value
+          in: query
+          schema:
+            type: string
+          description: Child field value to resolve parent options for (required without parent_value)
+      responses:
+        "200":
+          description: Successful response
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+    post:
+      tags:
+        - fields
+      summary: Add dependency values
+      description: Adds values to a field dependency.
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /crm/v1/entities/{entity}/board:
+    parameters:
+      - $ref: "#/components/parameters/entity"
+    get:
+      tags:
+        - items
+      summary: Get activity board list
+      description: Returns entity items grouped for the activity board view.
+      parameters:
+        - name: activities
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+          description: Activity IDs to build the board for
+      responses:
+        "200":
+          description: Successful response
         "401":
           $ref: "#/components/responses/UnauthorizedError"
       security:
@@ -2239,6 +2390,49 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
       security:
         - bearerAuth: []
+  /crm/v1/events/call/external/{externalId}:
+    parameters:
+      - name: externalId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: External call event identifier (from the telephony provider)
+    get:
+      tags:
+        - call events
+      summary: Get a call event by external ID
+      description: Retrieves a call event using the identifier assigned by the external telephony provider.
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+        - bearerAuth: []
+    post:
+      tags:
+        - call events
+      summary: Create or update a call event by external ID
+      description: Upserts a call event identified by its external ID — creates it if it does not exist, otherwise updates the existing record.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: OK
+        "201":
+          description: Created
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
   /crm/v1/crm_letters:
     post:
       tags:
@@ -3730,6 +3924,35 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
       security:
         - bearerAuth: []
+  /crm/v1/regions:
+    get:
+      tags:
+        - regions
+      summary: Get regions list
+      description: Returns the list of available regions.
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        name:
+                          type: string
+                        code:
+                          type: string
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
   /crm/v1/regions/{region_id}/bank-requisites-fields/{requisite_template_id}:
     parameters:
       - name: region_id
@@ -4537,6 +4760,54 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
       security:
         - bearerAuth: []
+  /crm/v1/analytics/funnels:
+    get:
+      tags:
+        - analytics
+      summary: Get funnel stage analytics
+      description: Returns conversion analytics for the stages of a sales funnel, optionally filtered by date range, user, and excluded stages.
+      parameters:
+        - name: entity_type
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Entity table name (e.g. leads, deals)
+          example: deals
+        - name: funnel_id
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: excluded_stage_ids
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: date_from
+          in: query
+          schema:
+            type: integer
+          description: Range start as a Unix timestamp
+        - name: date_to
+          in: query
+          schema:
+            type: integer
+          description: Range end as a Unix timestamp
+        - name: user_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Successful response
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
 components:
   securitySchemes:
     bearerAuth:
@@ -4546,6 +4817,15 @@ components:
   responses:
     UnauthorizedError:
       description: Access token is missing or invalid
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
     ValidationError:
       description: Validation error response
       content:

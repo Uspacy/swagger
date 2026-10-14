@@ -5,9 +5,23 @@ openapi: 3.0.0
 info:
   title: NewsFeed Service
   version: 1.0.0
+tags:
+  - name: newsfeed
+    description: Company news feed posts
+servers:
+  - url: https://{domain}.uspacy.ua
+    description: Ukrainian server
+  - url: https://{domain}.uspacy.eu
+    description: EU server
+  - url: https://{domain}.uspacy.com.br
+    description: Brazilian server
+  - url: https://{domain}.uspacy.com
+    description: International server
 paths:
   /newsfeed/v1/posts:
     get:
+      tags:
+        - newsfeed
       summary: Get posts list
       description: Get posts list
       parameters:
@@ -26,24 +40,40 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Post"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
       security:
         - bearerAuth: []
     post:
+      tags:
+        - newsfeed
       summary: Create post
       description: |
         Create post
 
-        Use one of `fileIds` or `uploadId` to bind earlier uploaded files to the post that is going to be created.
+        Use one of `fileIds` or `upload_id` to bind earlier uploaded files to the post that is going to be created.
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
+              $ref: "#/components/schemas/CreatePost"
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
@@ -53,25 +83,60 @@ paths:
   /newsfeed/v1/posts/{postId}:
     parameters:
       - $ref: "#/components/parameters/postId"
-    patch:
-      summary: Update post
-      description: Update post. Available only for author.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
+    get:
+      tags:
+        - newsfeed
+      summary: Get a single post
+      description: Retrieves a single post by its ID.
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+        - bearerAuth: []
+    patch:
+      tags:
+        - newsfeed
+      summary: Update post
+      description: Update post. Available only for author.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePost"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       security:
         - bearerAuth: []
     delete:
+      tags:
+        - newsfeed
       summary: Delete post
       description: Delete post. Available only for author or users with admin permissions.
       responses:
         "204":
           description: No content
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       security:
         - bearerAuth: []
 # newsfeed end
@@ -106,3 +171,92 @@ components:
       description: Unauthorized
     Forbidden:
       description: Forbidden
+    NotFound:
+      description: Resource not found
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AuthorMood:
+      type: string
+      enum:
+        - happy
+        - proud
+        - thankful
+        - inspired
+        - excited
+        - festive
+        - worried
+        - sad
+        - angry
+    Post:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        message:
+          type: string
+          nullable: true
+        author_id:
+          type: integer
+        author_mood:
+          allOf:
+            - $ref: "#/components/schemas/AuthorMood"
+          nullable: true
+        date:
+          type: integer
+        group_id:
+          type: integer
+          nullable: true
+        created_at:
+          type: integer
+        updated_at:
+          type: integer
+    CreatePost:
+      type: object
+      required:
+        - title
+        - author_id
+        - date
+      properties:
+        title:
+          type: string
+        message:
+          type: string
+        author_id:
+          type: integer
+        author_mood:
+          $ref: "#/components/schemas/AuthorMood"
+        date:
+          type: integer
+          description: Publication date as a Unix timestamp
+        recipients:
+          type: array
+          items:
+            type: integer
+        upload_id:
+          type: string
+          description: Upload session ID to attach previously uploaded files
+        fileIds:
+          type: array
+          items:
+            type: integer
+        group_id:
+          type: integer
+        created_at:
+          type: integer
+    UpdatePost:
+      type: object
+      properties:
+        title:
+          type: string
+        message:
+          type: string
+        author_mood:
+          $ref: "#/components/schemas/AuthorMood"
+        group_id:
+          type: integer

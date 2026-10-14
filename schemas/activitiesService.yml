@@ -13,6 +13,19 @@ servers:
     description: International server
 tags:
   - name: activities
+    description: Activities, time slots and bulk operations
+  - name: meetings
+    description: Video-conference meetings (Google Meet, Zoom) linked to activities
+  - name: accounts
+    description: Connected OAuth accounts and their integrations
+  - name: calendars
+    description: Calendar synchronization settings and manual sync
+  - name: integrations
+    description: OAuth integration flow
+  - name: transfers
+    description: Transferring activities between users
+  - name: trash
+    description: Removed activities (soft-deleted), restore and full removal
 paths:
   /activities/v1/activities:
     get:
@@ -152,6 +165,97 @@ paths:
           $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
+  /activities/v1/activities/time_slots:
+    get:
+      tags:
+        - activities
+      summary: Get busy time slots
+      description: Returns busy time slots for the given users within an optional date range. Useful for scheduling and availability checks.
+      parameters:
+        - name: userIds
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: integer
+          style: form
+          explode: true
+          description: List of user IDs to check availability for
+        - name: dateFrom
+          in: query
+          schema:
+            type: integer
+          description: Range start as a Unix timestamp
+        - name: dateTo
+          in: query
+          schema:
+            type: integer
+          description: Range end as a Unix timestamp
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      start_time:
+                        type: integer
+                      end_time:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/activities/mass_edit:
+    patch:
+      tags:
+        - activities
+      summary: Bulk edit activities
+      description: Applies the given payload to all activities matching the filter (or to an explicit list of IDs). Fields not present in the payload are left unchanged.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MassEditActivity"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/activities/mass_reopen:
+    patch:
+      tags:
+        - activities
+      summary: Bulk reopen activities
+      description: Sets the status of all matching activities back to `planned`. Accepts the same filter fields as bulk edit.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MassActivityFilter"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
   /activities/v1/activities/{activityId}:
     parameters:
       - $ref: "#/components/parameters/activityId"
@@ -234,6 +338,508 @@ paths:
           $ref: "#/components/responses/Forbidden"
       security:
         - bearerAuth: []
+  /activities/v1/integrations/{provider}/{integration}/oauth/redirect:
+    get:
+      tags:
+        - integrations
+      summary: Get OAuth redirect URL
+      description: Returns the provider authorization URL the user should be redirected to in order to connect a calendar or meeting integration.
+      parameters:
+        - $ref: "#/components/parameters/provider"
+        - $ref: "#/components/parameters/integrationType"
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    example: "https://accounts.google.com/o/oauth2/v2/auth?..."
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/meetings:
+    get:
+      tags:
+        - meetings
+      summary: Get meetings list
+      parameters:
+        - name: activity_id
+          in: query
+          schema:
+            type: integer
+          description: Filter meetings by the linked activity
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Meeting"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+    post:
+      tags:
+        - meetings
+      summary: Create a meeting
+      description: Creates a video-conference meeting via a connected provider (Google Meet, Zoom). Either link it to an existing activity, provide a ready-made `url`, or supply `title`/`start_time`/`end_time` to create a standalone meeting.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - integration_id
+              properties:
+                integration_id:
+                  type: integer
+                  description: ID of the connected meeting integration
+                activity_id:
+                  type: integer
+                  description: Activity to attach the meeting to
+                url:
+                  type: string
+                  format: uri
+                title:
+                  type: string
+                  description: Required when neither activity_id nor url is provided
+                start_time:
+                  type: integer
+                  description: Required when neither activity_id nor url is provided
+                end_time:
+                  type: integer
+                  description: Required when neither activity_id nor url is provided
+      responses:
+        "200":
+          description: Created meeting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/meetings/{meetingId}:
+    delete:
+      tags:
+        - meetings
+      summary: Delete a meeting
+      parameters:
+        - name: meetingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/accounts:
+    get:
+      tags:
+        - accounts
+      summary: Get connected accounts
+      description: Returns the OAuth accounts the current user has connected, together with their integrations.
+      parameters:
+        - name: with
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - calendars
+          style: form
+          explode: true
+          description: Eager-load related resources (currently only `calendars`)
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/accounts/{accountId}/integrations/{integrationId}:
+    delete:
+      tags:
+        - accounts
+      summary: Disconnect an integration from an account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: integrationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/calendars/{provider}/calendar_list:
+    get:
+      tags:
+        - calendars
+      summary: Get remote calendar list
+      description: Lists the calendars available on the remote provider for the connected account.
+      parameters:
+        - $ref: "#/components/parameters/provider"
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    summary:
+                      type: string
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/calendars/{provider}/save:
+    post:
+      tags:
+        - calendars
+      summary: Save calendar sync settings
+      parameters:
+        - $ref: "#/components/parameters/provider"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - remote_calendar_id
+                - direction
+              properties:
+                remote_calendar_id:
+                  type: string
+                direction:
+                  type: string
+                  enum:
+                    - double_sided
+                    - activity_provider
+                    - provider_activity
+                sync_types:
+                  type: array
+                  description: Required for `double_sided` and `activity_provider` directions
+                  items:
+                    $ref: "#/components/schemas/ActivityType"
+                activity_type:
+                  allOf:
+                    - $ref: "#/components/schemas/ActivityType"
+                    - description: Required for `double_sided` and `provider_activity` directions
+                private_event:
+                  type: boolean
+      responses:
+        "200":
+          description: Saved calendar settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Calendar"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/calendars/{provider}/initial_sync:
+    post:
+      tags:
+        - calendars
+      summary: Start initial calendar sync
+      parameters:
+        - $ref: "#/components/parameters/provider"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - remote_calendar_id
+              properties:
+                remote_calendar_id:
+                  type: string
+                from_date:
+                  type: integer
+                to_date:
+                  type: integer
+                  description: Must be greater than or equal to from_date
+      responses:
+        "200":
+          description: Sync started
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/calendars/{provider}/stop_sync:
+    patch:
+      tags:
+        - calendars
+      summary: Stop calendar sync
+      parameters:
+        - $ref: "#/components/parameters/provider"
+      responses:
+        "200":
+          description: Sync stopped
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/calendars/{provider}/activate_sync/{calendar_id}:
+    patch:
+      tags:
+        - calendars
+      summary: Activate sync for a calendar
+      parameters:
+        - $ref: "#/components/parameters/provider"
+        - name: calendar_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Sync activated
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/integrations/calendars/sync:
+    get:
+      tags:
+        - calendars
+      summary: Manually sync the user's calendar
+      responses:
+        "200":
+          description: Sync triggered
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/transfers/progress:
+    get:
+      tags:
+        - transfers
+      summary: Get transfer progress
+      description: Returns the progress of the currently running activity transfer, if any.
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  processed:
+                    type: integer
+                  in_progress:
+                    type: boolean
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/transfers/quantity:
+    post:
+      tags:
+        - transfers
+      summary: Count activities to transfer
+      description: Returns how many activities would be transferred for the given selection without performing the transfer.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTransfer"
+      responses:
+        "200":
+          description: Successful response
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/transfers/user:
+    post:
+      tags:
+        - transfers
+      summary: Transfer activities to another user
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTransfer"
+      responses:
+        "200":
+          description: Transfer started
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/transfers/stop:
+    get:
+      tags:
+        - transfers
+      summary: Stop the running transfer
+      responses:
+        "200":
+          description: Transfer stopped
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
+  /activities/v1/trash/activities:
+    get:
+      tags:
+        - trash
+      summary: Get removed activities
+      description: Lists soft-deleted activities. Accepts the same filter query parameters as the activities list. Requires a tariff that includes the trash feature.
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/list"
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Activity"
+                  - type: object
+                    properties:
+                      meta:
+                        $ref: "#/components/schemas/Meta"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
+    delete:
+      tags:
+        - trash
+      summary: Permanently delete removed activities
+      description: Permanently removes soft-deleted activities matching the filter (or an explicit list of IDs).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrashActivityFilter"
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
+  /activities/v1/trash/activities/{activityId}:
+    parameters:
+      - $ref: "#/components/parameters/activityId"
+    get:
+      tags:
+        - trash
+      summary: Show a removed activity
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+        - bearerAuth: []
+  /activities/v1/trash/activities/restore:
+    patch:
+      tags:
+        - trash
+      summary: Restore removed activities
+      description: Restores soft-deleted activities matching the filter (or an explicit list of IDs).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrashActivityFilter"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
 components:
   securitySchemes:
     bearerAuth:
@@ -298,6 +904,26 @@ components:
         format: int64
       required: true
       description: Activity ID
+    provider:
+      in: path
+      name: provider
+      required: true
+      schema:
+        type: string
+        enum:
+          - google
+          - zoom
+      description: Integration provider
+    integrationType:
+      in: path
+      name: integration
+      required: true
+      schema:
+        type: string
+        enum:
+          - calendar
+          - meeting
+      description: Integration type
     page:
       name: page
       in: query
@@ -491,3 +1117,242 @@ components:
               type: array
               items:
                 type: integer
+    MassActivityFilter:
+      type: object
+      description: Selection filter shared by bulk operations. Provide `id`/`except_ids`/`all` to pick records, plus optional matching fields.
+      properties:
+        id:
+          type: array
+          items:
+            type: integer
+        except_ids:
+          type: array
+          items:
+            type: integer
+        all:
+          type: boolean
+        q:
+          type: string
+        title:
+          type: string
+        responsible_id:
+          type: integer
+        created_by:
+          type: integer
+        type:
+          $ref: "#/components/schemas/ActivityType"
+        status:
+          $ref: "#/components/schemas/ActivityStatus"
+        priority:
+          $ref: "#/components/schemas/ActivityPriority"
+        start_time:
+          type: integer
+        end_time:
+          type: integer
+        boolean_operator:
+          type: string
+          enum:
+            - AND
+            - OR
+    MassEditActivity:
+      allOf:
+        - $ref: "#/components/schemas/MassActivityFilter"
+        - type: object
+          required:
+            - payload
+          properties:
+            payload:
+              type: object
+              description: Fields to apply to every matched activity
+              properties:
+                title:
+                  type: string
+                responsible_id:
+                  type: integer
+                type:
+                  $ref: "#/components/schemas/ActivityType"
+                status:
+                  $ref: "#/components/schemas/ActivityStatus"
+                priority:
+                  $ref: "#/components/schemas/ActivityPriority"
+                start_time:
+                  type: integer
+                end_time:
+                  type: integer
+                description:
+                  type: string
+                color:
+                  type: string
+                participants:
+                  type: array
+                  items:
+                    type: integer
+                file_ids:
+                  type: array
+                  items:
+                    type: integer
+                crm_entities:
+                  $ref: "#/components/schemas/ActivityCrmEntities"
+            settings:
+              type: object
+              additionalProperties: true
+    TrashActivityFilter:
+      type: object
+      description: Selection filter for trash restore / full-removal operations.
+      properties:
+        id:
+          type: array
+          items:
+            type: integer
+        except_ids:
+          type: array
+          items:
+            type: integer
+        all:
+          type: boolean
+        type:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityType"
+        status:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityStatus"
+        priority:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityPriority"
+        responsible_id:
+          type: array
+          items:
+            type: integer
+        company_id:
+          type: array
+          items:
+            type: integer
+        participants:
+          type: array
+          items:
+            type: integer
+        start_time:
+          type: array
+          items:
+            type: integer
+        end_time:
+          type: array
+          items:
+            type: integer
+        created_by:
+          type: array
+          items:
+            type: integer
+    UserTransfer:
+      type: object
+      required:
+        - old_user_id
+      properties:
+        old_user_id:
+          type: integer
+          description: User whose activities are being transferred
+        new_user_ids:
+          type: array
+          description: Target users. Required unless responsible_users or participants_users is provided.
+          items:
+            type: integer
+        responsible_users:
+          type: array
+          items:
+            type: integer
+        participants_users:
+          type: array
+          items:
+            type: integer
+        calendar_sync:
+          type: boolean
+    Meeting:
+      type: object
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+          format: uri
+        provider:
+          type: string
+          enum:
+            - google
+            - zoom
+        user_id:
+          type: integer
+        activity_id:
+          type:
+            - integer
+            - "null"
+        integration_id:
+          type: integer
+    Account:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        provider:
+          type: string
+          enum:
+            - google
+            - zoom
+        name:
+          type: string
+        email:
+          type: string
+        picture:
+          type:
+            - string
+            - "null"
+        integrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Integration"
+        created_at:
+          type: integer
+        updated_at:
+          type: integer
+    Integration:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - calendar
+            - meeting
+        provider:
+          type: string
+          enum:
+            - google
+            - zoom
+    Calendar:
+      type: object
+      properties:
+        id:
+          type: integer
+        remote_calendar_id:
+          type: string
+        direction:
+          type: string
+          enum:
+            - double_sided
+            - activity_provider
+            - provider_activity
+        activity_type:
+          $ref: "#/components/schemas/ActivityType"
+        sync_types:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityType"
+        private_event:
+          type: boolean
+        is_active:
+          type: boolean

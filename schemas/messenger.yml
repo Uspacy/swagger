@@ -1046,12 +1046,610 @@ paths:
         - search
       security:
         - bearer: []
+  /messenger/v1/messages/bulk/status:
+    patch:
+      operationId: MessagesController_bulkUpdateStatus
+      summary: Bulk update message statuses
+      description: Updates the delivery/read status of multiple messages at once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - messagesIds
+              properties:
+                messagesIds:
+                  type: array
+                  items:
+                    type: string
+                status:
+                  $ref: "#/components/schemas/EMessageStatus"
+                statusText:
+                  type: string
+      responses:
+        "200":
+          description: Updated messages
+      tags:
+        - messages
+      security:
+        - bearer: []
+  /messenger/v1/messages/{id}/status:
+    patch:
+      operationId: MessagesController_updateStatus
+      summary: Update a message status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  $ref: "#/components/schemas/EMessageStatus"
+                statusText:
+                  type: string
+      responses:
+        "200":
+          description: Updated message
+      tags:
+        - messages
+      security:
+        - bearer: []
+  /messenger/v1/chats/findByGroupId:
+    get:
+      operationId: ChatsController_findByGroupId
+      summary: Find a chat by group ID
+      description: Retrieves the chat linked to the given collaboration group.
+      parameters:
+        - name: groupId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The matching chat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponseDto"
+      tags:
+        - chats
+      security:
+        - bearer: []
+  /messenger/v1/user-settings:
+    get:
+      operationId: UserSettingsController_get
+      summary: Get user settings
+      description: Returns the current user's messenger settings.
+      responses:
+        "200":
+          description: The user settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettingsDto"
+      tags:
+        - user-settings
+      security:
+        - bearer: []
+    patch:
+      operationId: UserSettingsController_update
+      summary: Update user settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserSettingsDto"
+      responses:
+        "200":
+          description: Updated user settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettingsDto"
+      tags:
+        - user-settings
+      security:
+        - bearer: []
+  /messenger/v1/quick-replies:
+    get:
+      operationId: QuickRepliesController_index
+      summary: Get quick replies list
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: list
+          in: query
+          description: Page size, or `all` to return everything
+          schema:
+            type: string
+        - name: ownerId
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: availableForUsers
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: availableInExternalLines
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: statuses
+          in: query
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/QuickReplyStatus"
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of quick replies
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+    post:
+      operationId: QuickRepliesController_create
+      summary: Create a quick reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickReplyCreateDto"
+      responses:
+        "201":
+          description: Created quick reply
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+  /messenger/v1/quick-replies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: QuickRepliesController_get
+      summary: Get a quick reply
+      responses:
+        "200":
+          description: The quick reply
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+    patch:
+      operationId: QuickRepliesController_update
+      summary: Update a quick reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickReplyUpdateDto"
+      responses:
+        "200":
+          description: Updated quick reply
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+    delete:
+      operationId: QuickRepliesController_delete
+      summary: Delete a quick reply
+      responses:
+        "204":
+          description: No content
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+  /messenger/v1/quick-replies/{id}/status/{status}:
+    patch:
+      operationId: QuickRepliesController_updateStatus
+      summary: Change a quick reply status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: status
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/QuickReplyStatus"
+      responses:
+        "200":
+          description: Updated quick reply
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+  /messenger/v1/chat-entity-relations:
+    post:
+      operationId: ChatEntityRelationsController_create
+      summary: Link a chat to a CRM entity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatEntityRelationDto"
+      responses:
+        "201":
+          description: Created relation
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+    get:
+      operationId: ChatEntityRelationsController_findByChat
+      summary: Get entity relations for a chat
+      parameters:
+        - name: chatId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityType
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of relations
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+  /messenger/v1/chat-entity-relations/by-entity:
+    get:
+      operationId: ChatEntityRelationsController_findByEntity
+      summary: Get relations by entity
+      parameters:
+        - name: entityType
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of relations
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+    delete:
+      operationId: ChatEntityRelationsController_deleteByEntity
+      summary: Delete a relation by entity
+      parameters:
+        - name: chatId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityType
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No content
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+  /messenger/v1/chat-entity-relations/chats-by-entity:
+    get:
+      operationId: ChatEntityRelationsController_chatsByEntity
+      summary: Get chats linked to an entity
+      parameters:
+        - name: entityType
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of chats
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+  /messenger/v1/chat-entity-relations/{id}:
+    delete:
+      operationId: ChatEntityRelationsController_delete
+      summary: Delete a relation by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No content
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+  /messenger/v1/widgets:
+    post:
+      operationId: WidgetsController_create
+      summary: Create a widget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWidgetDto"
+      responses:
+        "201":
+          description: Created widget
+      tags:
+        - widgets
+      security:
+        - bearer: []
+    get:
+      operationId: WidgetsController_getList
+      summary: Get widgets list
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of widgets
+      tags:
+        - widgets
+      security:
+        - bearer: []
+  /messenger/v1/widgets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: WidgetsController_getById
+      summary: Get a widget
+      responses:
+        "200":
+          description: The widget
+      tags:
+        - widgets
+      security:
+        - bearer: []
+    patch:
+      operationId: WidgetsController_updateById
+      summary: Update a widget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWidgetDto"
+      responses:
+        "200":
+          description: Updated widget
+      tags:
+        - widgets
+      security:
+        - bearer: []
+    delete:
+      operationId: WidgetsController_deleteById
+      summary: Delete a widget
+      responses:
+        "204":
+          description: No content
+      tags:
+        - widgets
+      security:
+        - bearer: []
+  /messenger/v1/widgets/{id}/regenerate:
+    post:
+      operationId: WidgetsController_regenerate
+      summary: Regenerate a widget token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Widget with a regenerated token
+      tags:
+        - widgets
+      security:
+        - bearer: []
+  /messenger/v1/widgets/{id}/messages:
+    get:
+      operationId: WidgetsController_getMessages
+      summary: Get widget chat messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: lastTimestamp
+          in: query
+          schema:
+            type: integer
+        - name: firstTimestamp
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of messages
+      tags:
+        - widgets
+      security:
+        - bearer: []
+  /messenger/v1/files/upload:
+    post:
+      operationId: FilesController_upload
+      summary: Upload files to a chat
+      description: Uploads one or more files to be attached to a chat message.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - files
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                entityId:
+                  type: string
+                parentId:
+                  type: string
+                entityType:
+                  type: string
+      responses:
+        "201":
+          description: Uploaded files
+      tags:
+        - files
+      security:
+        - bearer: []
+  /messenger/v1/forms/{widgetId}/submit/{chatId}:
+    post:
+      operationId: FormsController_submit
+      summary: Submit a widget form
+      description: Public endpoint for submitting a live-chat widget form. Does not require authentication.
+      parameters:
+        - name: widgetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: chatId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Form submitted
+      tags:
+        - forms
+  /messenger/v1/analytics/chats/report:
+    post:
+      operationId: AnalyticsController_report
+      summary: Generate an external chat analytics report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Analytics report
+      tags:
+        - analytics
+      security:
+        - bearer: []
 info:
   title: Messenger service
   description: "API for managing chats, messages, and other messenger-related functionalities."
   version: v1
   contact: {}
-tags: []
+tags:
+  - name: chats
+    description: Chat rooms and membership
+  - name: messages
+    description: Messages, pins, statuses and read state
+  - name: search
+    description: Full-text search across messages and chats
+  - name: telephony
+    description: Telephony call lifecycle events
+  - name: external-lines
+    description: External communication lines
+  - name: quick-replies
+    description: Saved quick reply templates
+  - name: user-settings
+    description: Per-user messenger settings
+  - name: chat-entity-relations
+    description: Links between chats and CRM entities
+  - name: widgets
+    description: Live-chat website widgets
+  - name: files
+    description: File uploads for chats
+  - name: forms
+    description: Public widget form submissions
+  - name: analytics
+    description: External chat analytics reports
 servers:
   - url: https://{domain}.uspacy.ua
     description: Ukrainian server
@@ -1068,6 +1666,97 @@ components:
       bearerFormat: JWT
       type: http
   schemas:
+    EMessageStatus:
+      type: string
+      enum:
+        - sent
+        - delivered
+        - read
+        - error
+    QuickReplyStatus:
+      type: string
+      enum:
+        - active
+        - inactive
+    QuickReplyCreateDto:
+      type: object
+      required:
+        - name
+        - message
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+        availableForUsers:
+          type: array
+          items:
+            type: integer
+        availableInExternalLines:
+          type: array
+          items:
+            type: string
+            description: External line ID (Mongo ObjectId)
+    QuickReplyUpdateDto:
+      type: object
+      description: Partial update — all fields optional.
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+        availableForUsers:
+          type: array
+          items:
+            type: integer
+        availableInExternalLines:
+          type: array
+          items:
+            type: string
+    CreateChatEntityRelationDto:
+      type: object
+      required:
+        - chatId
+        - entityType
+        - entityId
+      properties:
+        chatId:
+          type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+          description: The chat ID to link
+        entityType:
+          type: string
+          example: task
+          description: The type of entity to link (e.g. task)
+        entityId:
+          type: string
+          example: "123"
+          description: The entity ID from the external service
+    CreateWidgetDto:
+      type: object
+      required:
+        - name
+        - nameExternalLine
+      properties:
+        name:
+          type: string
+        nameExternalLine:
+          type: string
+        settings:
+          type: object
+          description: Widget appearance and behaviour settings
+        config:
+          type: object
+          description: Widget form and CRM binding configuration
+    UserSettingsDto:
+      type: object
+      properties:
+        isInternalMsgSoundEnabled:
+          type: boolean
+          description: Indicates if the internal message sound is enabled
+        isExternalMsgSoundEnabled:
+          type: boolean
+          description: Indicates if the external message sound is enabled
     ExternalLineResponseDto:
       type: object
       properties:
