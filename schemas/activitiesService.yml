@@ -13,6 +13,11 @@ servers:
     description: International server
 tags:
   - name: activities
+    description: Activities, time slots and bulk operations
+  - name: transfers
+    description: Transferring activities between users
+  - name: trash
+    description: Removed activities (soft-deleted), restore and full removal
 paths:
   /activities/v1/activities:
     get:
@@ -152,6 +157,97 @@ paths:
           $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
+  /activities/v1/activities/time_slots:
+    get:
+      tags:
+        - activities
+      summary: Get busy time slots
+      description: Returns busy time slots for the given users within an optional date range. Useful for scheduling and availability checks.
+      parameters:
+        - name: userIds
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: integer
+          style: form
+          explode: true
+          description: List of user IDs to check availability for
+        - name: dateFrom
+          in: query
+          schema:
+            type: integer
+          description: Range start as a Unix timestamp
+        - name: dateTo
+          in: query
+          schema:
+            type: integer
+          description: Range end as a Unix timestamp
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      start_time:
+                        type: integer
+                      end_time:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/activities/mass_edit:
+    patch:
+      tags:
+        - activities
+      summary: Bulk edit activities
+      description: Applies the given payload to all activities matching the filter (or to an explicit list of IDs). Fields not present in the payload are left unchanged.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MassEditActivity"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/activities/mass_reopen:
+    patch:
+      tags:
+        - activities
+      summary: Bulk reopen activities
+      description: Sets the status of all matching activities back to `planned`. Accepts the same filter fields as bulk edit.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MassActivityFilter"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
   /activities/v1/activities/{activityId}:
     parameters:
       - $ref: "#/components/parameters/activityId"
@@ -228,6 +324,180 @@ paths:
       responses:
         "204":
           description: No content
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
+  /activities/v1/transfers/progress:
+    get:
+      tags:
+        - transfers
+      summary: Get transfer progress
+      description: Returns the progress of the currently running activity transfer, if any.
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  processed:
+                    type: integer
+                  in_progress:
+                    type: boolean
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+      security:
+        - bearerAuth: []
+  /activities/v1/transfers/quantity:
+    post:
+      tags:
+        - transfers
+      summary: Count activities to transfer
+      description: Returns how many activities would be transferred for the given selection without performing the transfer.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTransfer"
+      responses:
+        "200":
+          description: Successful response
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/transfers/user:
+    post:
+      tags:
+        - transfers
+      summary: Transfer activities to another user
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTransfer"
+      responses:
+        "200":
+          description: Transfer started
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+      security:
+        - bearerAuth: []
+  /activities/v1/transfers/stop:
+    get:
+      tags:
+        - transfers
+      summary: Stop the running transfer
+      responses:
+        "200":
+          description: Transfer stopped
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
+  /activities/v1/trash/activities:
+    get:
+      tags:
+        - trash
+      summary: Get removed activities
+      description: Lists soft-deleted activities. Accepts the same filter query parameters as the activities list. Requires a tariff that includes the trash feature.
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/list"
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Activity"
+                  - type: object
+                    properties:
+                      meta:
+                        $ref: "#/components/schemas/Meta"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
+    delete:
+      tags:
+        - trash
+      summary: Permanently delete removed activities
+      description: Permanently removes soft-deleted activities matching the filter (or an explicit list of IDs).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrashActivityFilter"
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+        - bearerAuth: []
+  /activities/v1/trash/activities/{activityId}:
+    parameters:
+      - $ref: "#/components/parameters/activityId"
+    get:
+      tags:
+        - trash
+      summary: Show a removed activity
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+        - bearerAuth: []
+  /activities/v1/trash/activities/restore:
+    patch:
+      tags:
+        - trash
+      summary: Restore removed activities
+      description: Restores soft-deleted activities matching the filter (or an explicit list of IDs).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrashActivityFilter"
+      responses:
+        "200":
+          description: OK
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
@@ -491,3 +761,155 @@ components:
               type: array
               items:
                 type: integer
+    MassActivityFilter:
+      type: object
+      description: Selection filter shared by bulk operations. Provide `id`/`except_ids`/`all` to pick records, plus optional matching fields.
+      properties:
+        id:
+          type: array
+          items:
+            type: integer
+        except_ids:
+          type: array
+          items:
+            type: integer
+        all:
+          type: boolean
+        q:
+          type: string
+        title:
+          type: string
+        responsible_id:
+          type: integer
+        created_by:
+          type: integer
+        type:
+          $ref: "#/components/schemas/ActivityType"
+        status:
+          $ref: "#/components/schemas/ActivityStatus"
+        priority:
+          $ref: "#/components/schemas/ActivityPriority"
+        start_time:
+          type: integer
+        end_time:
+          type: integer
+        boolean_operator:
+          type: string
+          enum:
+            - AND
+            - OR
+    MassEditActivity:
+      allOf:
+        - $ref: "#/components/schemas/MassActivityFilter"
+        - type: object
+          required:
+            - payload
+          properties:
+            payload:
+              type: object
+              description: Fields to apply to every matched activity
+              properties:
+                title:
+                  type: string
+                responsible_id:
+                  type: integer
+                type:
+                  $ref: "#/components/schemas/ActivityType"
+                status:
+                  $ref: "#/components/schemas/ActivityStatus"
+                priority:
+                  $ref: "#/components/schemas/ActivityPriority"
+                start_time:
+                  type: integer
+                end_time:
+                  type: integer
+                description:
+                  type: string
+                color:
+                  type: string
+                participants:
+                  type: array
+                  items:
+                    type: integer
+                file_ids:
+                  type: array
+                  items:
+                    type: integer
+                crm_entities:
+                  $ref: "#/components/schemas/ActivityCrmEntities"
+            settings:
+              type: object
+              additionalProperties: true
+    TrashActivityFilter:
+      type: object
+      description: Selection filter for trash restore / full-removal operations.
+      properties:
+        id:
+          type: array
+          items:
+            type: integer
+        except_ids:
+          type: array
+          items:
+            type: integer
+        all:
+          type: boolean
+        type:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityType"
+        status:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityStatus"
+        priority:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityPriority"
+        responsible_id:
+          type: array
+          items:
+            type: integer
+        company_id:
+          type: array
+          items:
+            type: integer
+        participants:
+          type: array
+          items:
+            type: integer
+        start_time:
+          type: array
+          items:
+            type: integer
+        end_time:
+          type: array
+          items:
+            type: integer
+        created_by:
+          type: array
+          items:
+            type: integer
+    UserTransfer:
+      type: object
+      required:
+        - old_user_id
+      properties:
+        old_user_id:
+          type: integer
+          description: User whose activities are being transferred
+        new_user_ids:
+          type: array
+          description: Target users. Required unless responsible_users or participants_users is provided.
+          items:
+            type: integer
+        responsible_users:
+          type: array
+          items:
+            type: integer
+        participants_users:
+          type: array
+          items:
+            type: integer
+        calendar_sync:
+          type: boolean

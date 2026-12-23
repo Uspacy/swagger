@@ -1,133 +1,147 @@
-definitions:
-  errorMessage:
-    properties:
-      message:
-        type: string
-    type: object
-  Department:
-    properties:
-      headId:
-        example: "41"
-        type: string
-      id:
-        example: 1
-        type: integer
-      name:
-        example: Відділ продукту
-        type: string
-    type: object
-  Group:
-    properties:
-      description:
-        example: <b>need use swagger-ui@4.x</b>
-        type: string
-      id:
-        example: 1231
-        type: integer
-      logo:
-        example: https://uspacy-stage-s3-bucket.s3.eu-west-1.amazonaws.com/02/c4/02c46a2bdffc39bd2cdb8582e4afe3bc.jpg
-        type: string
-      name:
-        example: Describe swagger api for
-        type: string
-    type: object
-  Newsfeed:
-    properties:
-      id:
-        example: 1231
-        type: integer
-      message:
-        example: <b>need use swagger-ui@4.x</b>
-        type: string
-      title:
-        example: Describe swagger api for
-        type: string
-    type: object
-  Task:
-    properties:
-      body:
-        example: <b>need use swagger-ui@4.x</b>
-        type: string
-      deadline:
-        example: 1654180120
-        type: integer
-      id:
-        example: 1231
-        type: integer
-      responsibleId:
-        example: 223
-        type: integer
-      title:
-        example: Describe swagger api for
-        type: string
-    type: object
-  User:
-    properties:
-      id:
-        example: 1
-        type: integer
-    type: object
-  Response:
-    properties:
-      data:
-        properties:
-          departments:
-            items:
-              $ref: '#/definitions/Department'
-            type: array
-          groups:
-            items:
-              $ref: '#/definitions/Group'
-            type: array
-          newsfeed:
-            items:
-              $ref: '#/definitions/Newsfeed'
-            type: array
-          tasks:
-            items:
-              $ref: '#/definitions/Task'
-            type: array
-          users:
-            items:
-              $ref: '#/definitions/User'
-            type: array
-        type: object
-    type: object
+---
+openapi: 3.1.0
 info:
-  contact: {}
+  title: Search service
+  version: v1
+servers:
+- url: https://{domain}.uspacy.ua
+  description: Ukrainian server
+- url: https://{domain}.uspacy.eu
+  description: EU server
+- url: https://{domain}.uspacy.com.br
+  description: Brazilian server
+- url: https://{domain}.uspacy.com
+  description: International server
+tags:
+- name: searchService
 paths:
-  /search:
-    get:
-      consumes:
-        - application/json
-      description: search data from few services
-      parameters:
-        - description: name search by q
-          in: query
-          name: q
+  /search/v1/search:
+    parameters:
+      - description: Name search by q
+        in: query
+        name: q
+        schema:
           type: string
-      produces:
-        - application/json
+    get:
+      summary: Search data from all services
+      description: Search data from all services
       responses:
         "200":
           description: OK
-          schema:
-            $ref: '#/definitions/Response'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
         "400":
           description: Bad Request
-          schema:
-            $ref: '#/definitions/errorMessage'
         "401":
           description: Unauthorized
-          schema:
-            $ref: '#/definitions/errorMessage'
+          $ref: "#/components/responses/UnauthorizedError"
         "500":
           description: Internal Server Error
-          schema:
-            $ref: '#/definitions/errorMessage'
-      security:
-        - ApiKeyAuth: []
-      summary: SearchHandler
+          $ref: "#/components/responses/NoContent"
       tags:
-        - search
-swagger: "2.0"
+        - searchService
+      security:
+        - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+    NoContent:
+      description: No Content
+  schemas:
+    SearchResponse:
+      properties:
+        data:
+          properties:
+            departments:
+              items:
+                $ref: "#/components/schemas/SearchDepartment"
+              type: array
+            groups:
+              items:
+                $ref: "#/components/schemas/SearchGroup"
+              type: array
+            newsfeed:
+              items:
+                $ref: "#/components/schemas/SearchNewsfeed"
+              type: array
+            tasks:
+              items:
+                $ref: "#/components/schemas/SearchTask"
+              type: array
+            users:
+              items:
+                $ref: "#/components/schemas/SearchUser"
+              type: array
+          type: object
+      type: object
+    SearchTask:
+      properties:
+        body:
+          example: <b>need use swagger-ui@4.x</b>
+          type: string
+        deadline:
+          example: 1654180120
+          type: integer
+        id:
+          example: 1231
+          type: integer
+        responsibleId:
+          example: 223
+          type: integer
+        title:
+          example: Describe swagger api for
+          type: string
+      type: object
+    SearchUser:
+      properties:
+        id:
+          example: 1
+          type: integer
+      type: object
+    SearchDepartment:
+      properties:
+        headId:
+          example: "41"
+          type: string
+        id:
+          example: 1
+          type: integer
+        name:
+          example: Відділ продукту
+          type: string
+      type: object
+    SearchGroup:
+      properties:
+        description:
+          example: <b>need use swagger-ui@4.x</b>
+          type: string
+        id:
+          example: 1231
+          type: integer
+        logo:
+          example: https://storage.example.com/02/c4/logo.jpg
+          type: string
+        name:
+          example: Describe swagger api for
+          type: string
+      type: object
+    SearchNewsfeed:
+      properties:
+        id:
+          example: 1231
+          type: integer
+        message:
+          example: <b>need use swagger-ui@4.x</b>
+          type: string
+        title:
+          example: Describe swagger api for
+          type: string
+      type: object

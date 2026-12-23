@@ -17,10 +17,17 @@ jobs:
       - name: Check out repo 📚
         uses: actions/checkout@v3
 
-      - name: Run `openapi` command on api.yml 🚀
+      # api.yml and the service files listed in the script share one ReadMe definition.
+      # ReadMe replaces a definition as a whole, so they are uploaded as one file.
+      - name: Bundle api.yml with its service files
+        run: |
+          npm install --no-save js-yaml@4.3.3
+          node scripts/bundle-api.mjs
+
+      - name: Run `openapi` command on the bundled api.yml 🚀
         uses: readmeio/rdme@v8
         with:
-          rdme: openapi schemas/api.yml --key=${{ secrets.README_API_KEY }} --id=652420c1e726c6001363e803
+          rdme: openapi build/api.json --key=${{ secrets.README_API_KEY }} --id=652420c1e726c6001363e803
 
       - name: Run `openapi` command on commentsService.yml 🚀
         uses: readmeio/rdme@v8

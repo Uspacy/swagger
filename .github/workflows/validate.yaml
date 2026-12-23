@@ -39,3 +39,65 @@ jobs:
         uses: readmeio/rdme@v9.0.3
         with:
           rdme: openapi validate schemas/crmService.yml
+
+      - name: Validate authService.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/authService.yml
+
+      - name: Validate usersService.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/usersService.yml
+
+      - name: Validate tasksService.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/tasksService.yml
+
+      - name: Validate filesService.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/filesService.yml
+
+      - name: Validate groupService.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/groupService.yml
+
+      - name: Validate appService.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/appService.yml
+
+      - name: Validate emailService.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/emailService.yml
+
+      - name: Validate historyService.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/historyService.yml
+
+      - name: Validate search.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/search.yml
+
+      - name: Validate fileimport.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/fileimport.yml
+
+      # api.yml and the service files listed in the script share one ReadMe definition.
+      # ReadMe replaces a definition as a whole, so they are uploaded as one file.
+      - name: Bundle api.yml with its service files
+        run: |
+          npm install --no-save js-yaml@4.3.3
+          node scripts/bundle-api.mjs
+
+      - name: Validate the bundled api.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate build/api.json

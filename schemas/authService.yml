@@ -1,0 +1,632 @@
+---
+openapi: 3.1.0
+info:
+  title: Auth service
+  version: v1
+servers:
+- url: https://{domain}.uspacy.ua
+  description: Ukrainian server
+- url: https://{domain}.uspacy.eu
+  description: EU server
+- url: https://{domain}.uspacy.com.br
+  description: Brazilian server
+- url: https://{domain}.uspacy.com
+  description: International server
+tags:
+- name: authService
+paths:
+  "/auth/v1/auth/sign_in":
+    post:
+      summary: Sign in
+      description: Sign in user by email, password. Returns token, refreshToken
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SignInDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Token"
+        '403':
+          description: Access Denied
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors:
+                    type: object
+                    properties:
+                      text:
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                          - You need to provide a verification code
+                          - Incorrect verification code
+                          - Attempts count exceeded. Try again later
+                  status:
+                    type: boolean
+                    example: true
+  "/auth/v1/auth/app_sign_in":
+    post:
+      summary: Sign in as a Marketplace application
+      description: Exchanges application credentials for an access token used by Marketplace
+        apps.
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                client_id:
+                  type: string
+                client_secret:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Token"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+  "/auth/v1/auth/logout":
+    post:
+      summary: Log out
+      description: Invalidates the current session / refresh token.
+      tags:
+      - authService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/auth/v1/auth/confirm_email":
+    post:
+      summary: Confirm user email
+      description: Confirm email user. Returns token, refreshToken
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ConfirmEmailDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Token"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+  "/auth/v1/auth/refresh_token":
+    post:
+      summary: Refresh token
+      description: 'Refresh expired token. Returns new access and refresh tokens.
+        You need to provide the refresh token (not access token) in the Authorization
+        header
+
+'
+      tags:
+      - authService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Token"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/auth/v1/auth/register":
+    post:
+      summary: New user registration by invitation
+      description: New user registration by invitation. Returns token, refreshToken
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/RegistrationByInvitation"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Token"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/auth/v1/users":
+    post:
+      summary: Sign up
+      description: Sign up user by firstName, lastName, email, password.  Returns
+        created user
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SignUpDto"
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/User"
+                - type: object
+                  properties:
+                    position:
+                      example: ''
+                    phone:
+                      example: []
+                    birthday:
+                      example: 0
+                    roles:
+                      example: ["Employee"]
+                    departmentsIds:
+                      example: []
+                    socialMedia:
+                      example: []
+          description: Created
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/auth/v1/users/forgot_password":
+    post:
+      summary: Initiate password reset
+      description: Reset password. Available to unauthorized users.
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/EmailPasswordDto"
+      responses:
+        '200':
+          description: OK
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+  "/auth/v1/users/reset_password":
+    post:
+      summary: Change password with token
+      description: Reset password. Available to unauthorized users.
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/EmailPasswordTokenDto"
+      responses:
+        '200':
+          description: OK
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+  "/auth/v1/users/{userId}/change_password":
+    patch:
+      summary: Update user password
+      parameters:
+      - "$ref": "#/components/parameters/userId"
+      description: Update user password by id.
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ChangePasswordDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/auth/v1/users/change_password":
+    patch:
+      summary: Update password
+      description: Update self password
+      tags:
+      - authService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ChangeSelfPasswordDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/auth/v1/users/check_email":
+    get:
+      summary: Email existence check
+      description: Email existence check.
+      tags:
+      - authService
+      parameters:
+      - "$ref": "#/components/parameters/searchEmail"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: email already exist
+        '204':
+          "$ref": "#/components/responses/NoContent"
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+    ValidationError:
+      description: Validation error response
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                example:
+                  field_name:
+                  - The field_name field is required.
+              status:
+                type: boolean
+                example: true
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      example: Forbidden message
+              status:
+                type: boolean
+                example: true
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+    NoContent:
+      description: No Content
+  parameters:
+    userId:
+      name: userId
+      in: path
+      description: User id
+      required: true
+      schema:
+        type: integer
+    searchEmail:
+      name: email
+      in: query
+      required: false
+      schema:
+        type: string
+      example: user@example.com
+  schemas:
+    SignInDto:
+      type: object
+      properties:
+        email:
+          "$ref": "#/components/schemas/Email"
+        password:
+          type: string
+          example: 12345678
+        code:
+          type: string
+          example: 237419
+          description: filled on second auth step if 2FA is eneabled
+    Token:
+      type: object
+      properties:
+        expireInSeconds:
+          type: number
+          example: 720
+        jwt:
+          type: string
+          example: <token>
+        refreshToken:
+          type: string
+          example: <token>
+    ConfirmEmailDto:
+      type: object
+      required:
+      - email
+      - token
+      properties:
+        email:
+          "$ref": "#/components/schemas/Email"
+        token:
+          type: string
+          example: r6pvb5pllte
+    RegistrationByInvitation:
+      type: object
+      properties:
+        email:
+          "$ref": "#/components/schemas/Email"
+        password:
+          type: string
+          example: 12345678
+        firstName:
+          type: string
+          example: Tony
+        lastName:
+          type: string
+          example: Stark
+        domain:
+          type: string
+          example: domain.uspacy.ua
+    SignUpDto:
+      type: object
+      required:
+      - email
+      - firstName
+      - password
+      properties:
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        password:
+          type: string
+      example:
+        email: example@gmail.com
+        password: '12345678'
+        firstName: Stas
+        lastName: Smith
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        firstName:
+          type: string
+          example: Stas
+        lastName:
+          type: string
+          example: Smith
+        patronymic:
+          type: string
+          example: ''
+        position:
+          type: string
+          example: CTO
+        specialization:
+          type: string
+          example: Specialist
+        country:
+          type: string
+          example: Ukraine
+        city:
+          type: string
+          example: Kiyv
+        avatar:
+          type: string
+          example: "/storage/avatars/c4ca423/avatar.jpeg"
+        aboutMyself:
+          type: string
+          example: about me
+        active:
+          type: boolean
+        registered:
+          type: boolean
+          example: true
+        birthday:
+          "$ref": "#/components/schemas/Date"
+        dateOfDismiss:
+          "$ref": "#/components/schemas/Date"
+        showBirthYear:
+          type: boolean
+          default: false
+          example: true
+        email:
+          "$ref": "#/components/schemas/multipleEmail"
+        phone:
+          "$ref": "#/components/schemas/Phone"
+        roles:
+          "$ref": "#/components/schemas/Roles"
+        departmentsIds:
+          type: array
+          items:
+            type: string
+          example:
+          - '1'
+          - '2'
+        socialMedia:
+          "$ref": "#/components/schemas/SocialMedia"
+        emailInvitation:
+          type: boolean
+          example: true
+        dateOfInvitation:
+          "$ref": "#/components/schemas/Date"
+    EmailPasswordDto:
+      type: object
+      properties:
+        email:
+          type: string
+          example: example@gmail.com
+    EmailPasswordTokenDto:
+      type: object
+      properties:
+        email:
+          "$ref": "#/components/schemas/Email"
+        password:
+          type: string
+          example: myNewPassword
+        token:
+          type: string
+          example: r6pvb5pllte
+    ChangePasswordDto:
+      type: object
+      properties:
+        password:
+          type: string
+          example: 12345678
+    ChangeSelfPasswordDto:
+      type: object
+      properties:
+        oldPassword:
+          type: string
+          example: 12345678
+        newPassword:
+          type: string
+          example: 12345678
+    Email:
+      type: string
+      example: user@example.com
+    Date:
+      type: number
+      description: timestamp in seconds
+      default: 0
+      example: 1654180120
+    multipleEmail:
+      type: array
+      items:
+        properties:
+          id:
+            type: string
+            example: 01gdnpddf5xgzxqvcn4x83mc2s
+          type:
+            type: string
+            example: main
+          value:
+            type: string
+            example: stark@gmail.com
+          main:
+            type: boolean
+            example: true
+      example:
+      - id: ''
+        type: main
+        value: stark@gmail.com
+        main: true
+      - id: 01gdnpddf5xgzxqvcn4x83mc2s
+        type: work
+        value: benner@gmail.com
+        main: false
+    Phone:
+      type: array
+      items:
+        properties:
+          id:
+            type: string
+            example: 01gdnpddf5xgzxqvcn4x83mc2s
+          type:
+            type: string
+            enum:
+            - WORK
+            - MOBILE
+            - HOME
+            example: WORK
+          value:
+            type: string
+            example: "+380123456789"
+    Roles:
+      type: array
+      items:
+        type: string
+      example:
+      - OWNER
+      - Employee
+      - ADMIN
+    SocialMedia:
+      type: array
+      items:
+        properties:
+          id:
+            type: string
+            example: 01gdnpddf5xgzxqvcn4x83bn2s
+          name:
+            type: string
+            example: facebook
+          link:
+            type: string
+            example: https://www.facebook.com

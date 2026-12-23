@@ -1046,12 +1046,320 @@ paths:
         - search
       security:
         - bearer: []
+  /messenger/v1/user-settings:
+    get:
+      operationId: UserSettingsController_get
+      summary: Get user settings
+      description: Returns the current user's messenger settings.
+      responses:
+        "200":
+          description: The user settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettingsDto"
+      tags:
+        - user-settings
+      security:
+        - bearer: []
+    patch:
+      operationId: UserSettingsController_update
+      summary: Update user settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserSettingsDto"
+      responses:
+        "200":
+          description: Updated user settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettingsDto"
+      tags:
+        - user-settings
+      security:
+        - bearer: []
+  /messenger/v1/quick-replies:
+    get:
+      operationId: QuickRepliesController_index
+      summary: Get quick replies list
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: list
+          in: query
+          description: Page size, or `all` to return everything
+          schema:
+            type: string
+        - name: ownerId
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: availableForUsers
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: availableInExternalLines
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: statuses
+          in: query
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/QuickReplyStatus"
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of quick replies
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+    post:
+      operationId: QuickRepliesController_create
+      summary: Create a quick reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickReplyCreateDto"
+      responses:
+        "201":
+          description: Created quick reply
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+  /messenger/v1/quick-replies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: QuickRepliesController_get
+      summary: Get a quick reply
+      responses:
+        "200":
+          description: The quick reply
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+    patch:
+      operationId: QuickRepliesController_update
+      summary: Update a quick reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickReplyUpdateDto"
+      responses:
+        "200":
+          description: Updated quick reply
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+    delete:
+      operationId: QuickRepliesController_delete
+      summary: Delete a quick reply
+      responses:
+        "204":
+          description: No content
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+  /messenger/v1/quick-replies/{id}/status/{status}:
+    patch:
+      operationId: QuickRepliesController_updateStatus
+      summary: Change a quick reply status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: status
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/QuickReplyStatus"
+      responses:
+        "200":
+          description: Updated quick reply
+      tags:
+        - quick-replies
+      security:
+        - bearer: []
+  /messenger/v1/chat-entity-relations:
+    post:
+      operationId: ChatEntityRelationsController_create
+      summary: Link a chat to a CRM entity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatEntityRelationDto"
+      responses:
+        "201":
+          description: Created relation
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+    get:
+      operationId: ChatEntityRelationsController_findByChat
+      summary: Get entity relations for a chat
+      parameters:
+        - name: chatId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityType
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of relations
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+  /messenger/v1/chat-entity-relations/by-entity:
+    get:
+      operationId: ChatEntityRelationsController_findByEntity
+      summary: Get relations by entity
+      parameters:
+        - name: entityType
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of relations
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+    delete:
+      operationId: ChatEntityRelationsController_deleteByEntity
+      summary: Delete a relation by entity
+      parameters:
+        - name: chatId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityType
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No content
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+  /messenger/v1/chat-entity-relations/chats-by-entity:
+    get:
+      operationId: ChatEntityRelationsController_chatsByEntity
+      summary: Get chats linked to an entity
+      parameters:
+        - name: entityType
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entityId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of chats
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
+  /messenger/v1/chat-entity-relations/{id}:
+    delete:
+      operationId: ChatEntityRelationsController_delete
+      summary: Delete a relation by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No content
+      tags:
+        - chat-entity-relations
+      security:
+        - bearer: []
 info:
   title: Messenger service
   description: "API for managing chats, messages, and other messenger-related functionalities."
   version: v1
   contact: {}
-tags: []
+tags:
+  - name: chats
+    description: Chat rooms and membership
+  - name: messages
+    description: Messages, pins, statuses and read state
+  - name: search
+    description: Full-text search across messages and chats
+  - name: telephony
+    description: Telephony call lifecycle events
+  - name: external-lines
+    description: External communication lines
+  - name: quick-replies
+    description: Saved quick reply templates
+  - name: user-settings
+    description: Per-user messenger settings
+  - name: chat-entity-relations
+    description: Links between chats and CRM entities
+  - name: widgets
+    description: Live-chat website widgets
 servers:
   - url: https://{domain}.uspacy.ua
     description: Ukrainian server
@@ -1068,6 +1376,74 @@ components:
       bearerFormat: JWT
       type: http
   schemas:
+    QuickReplyStatus:
+      type: string
+      enum:
+        - active
+        - inactive
+    QuickReplyCreateDto:
+      type: object
+      required:
+        - name
+        - message
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+        availableForUsers:
+          type: array
+          items:
+            type: integer
+        availableInExternalLines:
+          type: array
+          items:
+            type: string
+            description: External line ID (Mongo ObjectId)
+    QuickReplyUpdateDto:
+      type: object
+      description: Partial update — all fields optional.
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+        availableForUsers:
+          type: array
+          items:
+            type: integer
+        availableInExternalLines:
+          type: array
+          items:
+            type: string
+    CreateChatEntityRelationDto:
+      type: object
+      required:
+        - chatId
+        - entityType
+        - entityId
+      properties:
+        chatId:
+          type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+          description: The chat ID to link
+        entityType:
+          type: string
+          example: task
+          description: The type of entity to link (e.g. task)
+        entityId:
+          type: string
+          example: "123"
+          description: The entity ID from the external service
+    UserSettingsDto:
+      type: object
+      properties:
+        isInternalMsgSoundEnabled:
+          type: boolean
+          description: Indicates if the internal message sound is enabled
+        isExternalMsgSoundEnabled:
+          type: boolean
+          description: Indicates if the external message sound is enabled
     ExternalLineResponseDto:
       type: object
       properties:

@@ -1,72 +1,86 @@
-swagger: '2.0'
-definitions:
-  errorMessage:
-    properties:
-      message:
-        type: string
-    type: object
-  Data:
-    type: object
-    properties:
-      encoding:
-        type: string
-      delimiter:
-        type: string
-      entityType:
-        type: integer
-      columns:
-        type: object
-        additionalProperties:
-          type: string
-      headers:
-        type: object
-        additionalProperties:
-          type: string
+---
+openapi: 3.1.0
 info:
-  title: Fileimport Backend
-  version: 1.0.0
-schemes:
-  - https
+  title: File import service
+  version: v1
+servers:
+- url: https://{domain}.uspacy.ua
+  description: Ukrainian server
+- url: https://{domain}.uspacy.eu
+  description: EU server
+- url: https://{domain}.uspacy.com.br
+  description: Brazilian server
+- url: https://{domain}.uspacy.com
+  description: International server
+tags:
+- name: fileImport
 paths:
-  /fileimport/v1/csv-import:
+  "/fileimport/v1/csv_import/{importType}":
     post:
-      consumes:
-        - multipart/form-data
+      summary: Import data from a file
+      description: Starts an import from a CSV or XLSX file. The import runs in the background,
+        and a portal can have only one active import at a time.
+      tags:
+      - fileImport
       parameters:
-        - name: file
-          in: formData
-          type: file
-        - name: data
-          in: formData
+      - name: importType
+        in: path
+        description: What to import
+        required: true
+        schema:
           type: string
+          enum:
+          - crm
+          - products
+          - tasks
+          - employees
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - data
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: CSV or XLSX file
+                data:
+                  type: string
+                  description: Import settings as a JSON string
       responses:
         '200':
-          description: OK
-          schema:
-            $ref: '#/definitions/errorMessage'
-          examples:
+          description: Import started
+          content:
             application/json:
-              message: Import finished successfully
-        '413':
-          description: StatusRequestEntityTooLarge
-          schema:
-            $ref: '#/definitions/errorMessage'
-          examples:
-            application/json:
-              message: The file is too large, it should not exceed 50 MB
+              schema:
+                "$ref": "#/components/schemas/ImportMessage"
         '400':
-          description: StatusBadRequest
-          schema:
-            $ref: '#/definitions/errorMessage'
-          examples:
-            application/json:
-              message: error while trying to upload file
+          description: The token, the file or the import settings are missing or invalid
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
         '500':
-          description: StatusInternalError
-          schema:
-            $ref: '#/definitions/errorMessage'
-          examples:
-            application/json:
-              message: error while trying to create a new field
-      tags:
-        - fileimport
+          description: Internal server error
+        '503':
+          description: There is an active import on this portal
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+  schemas:
+    ImportMessage:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Import started

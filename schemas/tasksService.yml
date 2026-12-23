@@ -1,0 +1,1909 @@
+---
+openapi: 3.1.0
+info:
+  title: Tasks service
+  version: v1
+servers:
+- url: https://{domain}.uspacy.ua
+  description: Ukrainian server
+- url: https://{domain}.uspacy.eu
+  description: EU server
+- url: https://{domain}.uspacy.com.br
+  description: Brazilian server
+- url: https://{domain}.uspacy.com
+  description: International server
+tags:
+- name: tasksService
+paths:
+  "/tasks/v1/tasks":
+    get:
+      summary: Get available tasks list
+      description: Get available tasks list
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/page"
+      - "$ref": "#/components/parameters/list"
+      - in: query
+        name: parent_id
+        schema:
+          "$ref": "#/components/parameters/filter_number_enum/schema"
+      - in: query
+        name: q
+        description: Text search pattern
+        schema:
+          type: string
+        example: expecting
+      - in: query
+        name: status
+        schema:
+          "$ref": "#/components/parameters/filter_string_enum/schema"
+        example:
+        - suspended
+        - not_planned
+      - in: query
+        name: setter_id
+        schema:
+          "$ref": "#/components/parameters/filter_number_enum/schema"
+      - in: query
+        name: responsible_id
+        schema:
+          "$ref": "#/components/parameters/filter_number_enum/schema"
+      - in: query
+        name: accomplices
+        schema:
+          "$ref": "#/components/parameters/filter_number_enum/schema"
+      - in: query
+        name: group_id
+        schema:
+          "$ref": "#/components/parameters/filter_number_enum/schema"
+      - in: query
+        name: stages
+        schema:
+          "$ref": "#/components/parameters/filter_number_enum/schema"
+      - in: query
+        name: priority
+        schema:
+          "$ref": "#/components/parameters/filter_number_enum/schema"
+      - in: query
+        name: deadline
+        schema:
+          "$ref": "#/components/parameters/filter_array_of_time_ranges/schema"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/DetailedTask"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create task
+      description: Create task
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+              - required:
+                - title
+                - created_by
+                - setter_id
+              - "$ref": "#/components/schemas/CreateEditTaskDto"
+              - type: object
+                properties:
+                  created_by:
+                    type: integer
+                    description: ID of the user who created the task
+                  created_date:
+                    type: integer
+                    description: Created date timestamp
+                  upload_id:
+                    type: string
+                    description: Upload ID
+                  file_ids:
+                    type: array
+                    items:
+                      type: integer
+                    description: List of file IDs
+                  created_at:
+                    type: integer
+                    description: Created at timestamp
+                  task_type:
+                    type: string
+                    example: task
+                    description: Type of the task
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}":
+    parameters:
+    - "$ref": "#/components/parameters/taskId"
+    get:
+      summary: Get task by id
+      description: Get task by id
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Edit task by id
+      description: Edit task by id
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateEditTaskDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete task by id
+      description: Delete task by id
+      tags:
+      - tasksService
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/stages":
+    get:
+      summary: Get kanban stages
+      description: Get kanban stages
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/CanbanStage"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create kanban stage
+      description: Create kanban stage
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateCanbanStageDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CanbanStage"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/stages/{stageId}":
+    get:
+      summary: Get kanban stage by id
+      description: Get kanban stage by id
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/stageId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CanbanStage"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update kanban stage by id
+      description: Update kanban stage by id
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/stageId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/EditCanbanStageDto"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CanbanStage"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete kanban stage by id
+      description: Create kanban stage by id
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/stageId"
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/stages/{stageId}/moveTask":
+    post:
+      summary: Moving a task to stage
+      description: Moving a task to stage
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/stageId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MoveTaskCanbanStageDto"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/checklists":
+    parameters:
+    - "$ref": "#/components/parameters/taskId"
+    post:
+      summary: Create a checklist in a task
+      description: Create a checklist in a task. Returns the task with its checklists.
+      tags:
+      - tasksService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateCheckList"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/checklists/{checkListId}":
+    parameters:
+    - "$ref": "#/components/parameters/checkListId"
+    patch:
+      summary: Update a checklist
+      description: Update a checklist. Returns the task with its checklists.
+      tags:
+      - tasksService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateCheckList"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete a checklist
+      description: Delete a checklist. Returns the task with its checklists.
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/checklists/{checkListId}/items":
+    parameters:
+    - "$ref": "#/components/parameters/checkListId"
+    post:
+      summary: Add an item to a checklist
+      description: Add an item to a checklist. Returns the task with its checklists.
+      tags:
+      - tasksService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateCheckListItem"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/checklists/{checkListId}/items/{checkListItemId}":
+    parameters:
+    - "$ref": "#/components/parameters/checkListId"
+    - "$ref": "#/components/parameters/checkListItemId"
+    patch:
+      summary: Update a checklist item
+      description: Update a checklist item. Returns the task with its checklists.
+      tags:
+      - tasksService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateCheckListItem"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete a checklist item
+      description: Delete a checklist item. Returns the task with its checklists.
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/mass_ready":
+    post:
+      summary: Bulk ready tasks
+      description: Bulk ready tasks
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MassActionTasksDto"
+      responses:
+        '201':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/mass_deletion":
+    post:
+      summary: Bulk deletion tasks
+      description: Bulk deletion tasks
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MassActionTasksDto"
+      responses:
+        '201':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/mass_edit":
+    post:
+      summary: Bulk editing tasks
+      description: Bulk editing tasks
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MassEditTasksDto"
+      responses:
+        '201':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/start":
+    patch:
+      summary: Take on a task.
+      description: Take on a task. Available to users related to the task.
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/stop":
+    patch:
+      summary: Stopped the task.
+      description: Stopped the task. Available to users related to the task.
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/ready":
+    patch:
+      summary: Complete the task
+      description: Complete the task. Sets different statuses depending on who initiated
+        the action. Available to users related to the task.
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CompleteComment"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/restart":
+    patch:
+      summary: Restart the task
+      description: Restart the task. Available to users related to the task.
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/watch":
+    patch:
+      summary: Watch the task.
+      description: Watch the task. Available to users related to the task.
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/unwatch":
+    patch:
+      summary: Unwatch the task.
+      description: Unwatch the task. Available to users related to the task.
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/settings":
+    get:
+      summary: Get available settings list
+      description: Get available settings list
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/page"
+      - "$ref": "#/components/parameters/list"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TaskSettings"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    put:
+      summary: Update tasks settings
+      description: Update settings.
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/TaskSettings"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/TaskSettings"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/hierarchy":
+    get:
+      summary: Get tasks hierarchy
+      description: Returns tasks organized as a parent/child hierarchy tree.
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/replicate":
+    post:
+      summary: Replicate a task
+      description: Creates a copy of the given task.
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '201':
+          description: Replicated task
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/tasks/{taskId}/delegation":
+    patch:
+      summary: Delegate a task
+      description: Delegates the task to another responsible user.
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                responsible_id:
+                  type: integer
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/templates/recurring":
+    get:
+      summary: Get recurring templates
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create a recurring template
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '201':
+          description: Created
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/templates/recurring/active":
+    get:
+      summary: Get active and inactive recurring templates
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/templates/recurring/{taskId}":
+    parameters:
+    - "$ref": "#/components/parameters/taskId"
+    get:
+      summary: Show a recurring template
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update a recurring template
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/templates/one_time":
+    get:
+      summary: Get one-time templates
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create a one-time template
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '201':
+          description: Created
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/templates/one_time/active":
+    get:
+      summary: Get the number of active one-time templates
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/templates/one_time/{taskId}":
+    parameters:
+    - "$ref": "#/components/parameters/taskId"
+    get:
+      summary: Show a one-time template
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update a one-time template
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete a one-time template
+      tags:
+      - tasksService
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/timer/realtime":
+    get:
+      summary: Get realtime timer state
+      description: Returns the currently running task timer for the user.
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/timer/{taskId}":
+    parameters:
+    - "$ref": "#/components/parameters/taskId"
+    get:
+      summary: Get task time entries
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Add a time entry to a task
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateTimeEntry"
+      responses:
+        '201':
+          description: Created
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/timer/{taskId}/start":
+    post:
+      summary: Start a task timer
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/timer/{taskId}/stop":
+    post:
+      summary: Stop a task timer
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/timer/{taskId}/{time}":
+    parameters:
+    - "$ref": "#/components/parameters/taskId"
+    - name: time
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Time entry ID
+    patch:
+      summary: Update a time entry
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateTimeEntry"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete a time entry
+      tags:
+      - tasksService
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/transfers/progress":
+    get:
+      summary: Get task transfer progress
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/transfers/quantity":
+    post:
+      summary: Count tasks to be transferred
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TaskUserTransfer"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/transfers/user":
+    post:
+      summary: Transfer tasks to another user
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TaskUserTransfer"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/transfers/stop":
+    get:
+      summary: Stop the running task transfer
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/trash/tasks":
+    get:
+      summary: Get removed tasks
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Permanently delete removed tasks
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/trash/recurring":
+    get:
+      summary: Get removed recurring templates
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/trash/one_time":
+    get:
+      summary: Get removed one-time templates
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/trash/tasks/restore":
+    patch:
+      summary: Restore removed tasks
+      tags:
+      - tasksService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/tasks/v1/trash/{taskId}":
+    get:
+      summary: Show a removed task
+      tags:
+      - tasksService
+      parameters:
+      - "$ref": "#/components/parameters/taskId"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      example: Forbidden message
+              status:
+                type: boolean
+                example: true
+    ValidationError:
+      description: Validation error response
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                example:
+                  field_name:
+                  - The field_name field is required.
+              status:
+                type: boolean
+                example: true
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+  parameters:
+    page:
+      name: page
+      in: query
+      description: current page
+      required: false
+      schema:
+        type: integer
+        default: 1
+      example: 1
+    list:
+      name: list
+      in: query
+      description: how many items should be per page
+      required: false
+      schema:
+        type: number
+        default: 20
+      example: 10
+    filter_number_enum:
+      name: filterNumberEnum
+      in: query
+      description: Array of numeric values
+      schema:
+        type: array
+        items:
+          type: integer
+          format: int64
+    filter_string_enum:
+      name: filterStringEnum
+      in: query
+      description: Array of string values
+      schema:
+        type: array
+        items:
+          type: string
+    filter_array_of_time_ranges:
+      name: filterArrayOfTimeRanges
+      in: query
+      description: Array of strings formatted in the following way - <start_time>,<end_time>
+      schema:
+        type: array
+        items:
+          type: string
+      example:
+      - '1674432000,1679529600'
+    taskId:
+      name: taskId
+      in: path
+      description: Task id
+      required: true
+      schema:
+        type: string
+    stageId:
+      name: stageId
+      in: path
+      description: Stage id
+      required: true
+      schema:
+        type: string
+    checkListId:
+      name: checkListId
+      in: path
+      description: checklist id
+      required: true
+      schema:
+        type: string
+    checkListItemId:
+      name: checkListItemId
+      in: path
+      description: checklist item id
+      required: true
+      schema:
+        type: string
+  schemas:
+    DetailedTask:
+      allOf:
+      - "$ref": "#/components/schemas/Task"
+      - type: object
+        properties:
+          accomplicesIds:
+            type: array
+            items:
+              type: string
+            example:
+            - '2'
+            - '3'
+          auditorsIds:
+            type: array
+            items:
+              type: string
+            example:
+            - '4'
+            - '5'
+    Meta:
+      type: object
+      properties:
+        currentPage:
+          type: number
+          example: 1
+        from:
+          type: number
+          example: 1
+        lastPage:
+          type: number
+          example: 1
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              url:
+                type: string
+                example: 
+              label:
+                type: string
+                example: Previous
+              active:
+                type: boolean
+                example: false
+        path:
+          type: string
+          example: https://domain.uspacy.ua/groups/v1/groups
+        perPage:
+          type: number
+          example: 20
+        to:
+          type: number
+          example: 2
+        total:
+          type: number
+          example: 2
+    CreateEditTaskDto:
+      type: object
+      properties:
+        parent_id:
+          type: integer
+          description: Parent task ID
+        title:
+          type: string
+          description: Title of the task
+        setter_id:
+          type: string
+          description: ID of the user who set the task
+        responsible_id:
+          type: string
+          description: ID of the user responsible for the task
+        deadline:
+          type: integer
+          description: Deadline timestamp
+        body:
+          type: string
+          description: Task description
+        status:
+          "$ref": "#/components/schemas/TaskStatus"
+        priority:
+          "$ref": "#/components/schemas/TaskPriority"
+        accomplices_ids:
+          type: array
+          items:
+            type: string
+          description: IDs of task accomplices
+        auditors_ids:
+          type: array
+          items:
+            type: string
+          description: IDs of task auditors
+        department_id:
+          type: integer
+          description: Department ID
+        group_id:
+          type: string
+          description: Group ID
+        accept_result:
+          type: boolean
+          description: Whether the task result is accepted
+        required_result:
+          type: boolean
+          description: Whether a result is required
+        time_estimate:
+          type: integer
+          description: Estimated time for the task
+        time_tracking:
+          type: boolean
+          description: Whether time tracking is enabled
+        crm_entity_list:
+          type: boolean
+          description: CRM entity list flag
+        scheduler:
+          "$ref": "#/components/schemas/TaskScheduler"
+        crm_entities:
+          type: array
+          description: List of CRM entities
+        deadline_hour:
+          type: integer
+          minimum: 0
+          maximum: 86399
+          description: Deadline hour
+        deadline_day:
+          type: integer
+          minimum: 0
+          description: Deadline day
+        timezone_offset:
+          type: integer
+          minimum: -12
+          maximum: 14
+          description: Timezone offset from UTC, in whole hours (not seconds or minutes). Used with deadline_day and deadline_hour
+          example: 2
+        delegation:
+          type: boolean
+          description: Delegation flag
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          example: '5'
+        parentId:
+          type: string
+          example: '2'
+        title:
+          type: string
+          example: Describe swagger api for tasksService
+        deadline:
+          "$ref": "#/components/schemas/Date"
+        closedDate:
+          "$ref": "#/components/schemas/Date"
+        createdBy:
+          type: string
+          example: '1'
+        closedBy:
+          type: string
+          example: '1'
+        createdDate:
+          "$ref": "#/components/schemas/Date"
+        responsibleId:
+          description: ID of responsible person
+          type: string
+          example: '1'
+        body:
+          type: string
+          example: "<b>need use swagger-ui@4.x</b>"
+        status:
+          "$ref": "#/components/schemas/TaskStatus"
+        kanbanStageId:
+          type: string
+          example: '2'
+        priority:
+          "$ref": "#/components/schemas/TaskPriority"
+        acceptResult:
+          type: boolean
+          default: false
+          example: true
+        requiredResult:
+          type: boolean
+          default: false
+          example: true
+        resultCommentId:
+          type: string
+          example: '1'
+        departmentId:
+          description: Department ID
+          type: string
+          example: '1'
+        groupId:
+          description: Group ID
+          type: string
+          example: '1'
+        setterId:
+          type: string
+          example: '1'
+        timeTracking:
+          type: boolean
+        timeEstimate:
+          "$ref": "#/components/schemas/Date"
+        template:
+          type: boolean
+        templateId:
+          type: string
+          example: '2'
+        delegation:
+          type: integer
+        taskType:
+          type: string
+          example: task
+        basicTask:
+          type: boolean
+        files:
+          type: array
+          items:
+            "$ref": "#/components/schemas/FileInfoDto"
+    CanbanStage:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 1
+        title:
+          type: string
+          example: To do
+        color:
+          type: string
+          example: "#ff0000"
+        sort:
+          type: integer
+          example: 10
+        afterId:
+          type: string
+          description: The ID of the stage to add after.
+          example: 0
+    CreateCanbanStageDto:
+      type: object
+      required:
+      - title
+      - color
+      properties:
+        title:
+          type: string
+          example: In progress
+        color:
+          type: string
+          example: "#ff0000"
+        afterId:
+          type: string
+          description: The ID of the stage to add after.
+          example: 1
+        sort:
+          type: integer
+          example: 6
+        group_id:
+          type: integer
+          example: 3
+    EditCanbanStageDto:
+      type: object
+      properties:
+        title:
+          type: string
+          example: In progress
+        color:
+          type: string
+          example: "#ff0000"
+        sort:
+          type: integer
+          example: 6
+    MoveTaskCanbanStageDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Task id
+          example: 1
+    CreateCheckList:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          description: Checklist name, up to 255 characters
+          example: New checklist
+        sort:
+          type: integer
+          description: Sort order
+    UpdateCheckList:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Checklist name
+          example: New checklist
+        sort:
+          type: integer
+          description: Sort order
+    CreateCheckListItem:
+      type: object
+      required:
+      - title
+      properties:
+        title:
+          type: string
+          description: Item text
+          example: First item
+        sort:
+          type: integer
+          description: Sort order
+    UpdateCheckListItem:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Item text
+          example: First item
+        done:
+          type: boolean
+          description: Whether the item is completed
+        sort:
+          type: integer
+          description: Sort order
+    TaskUserTransfer:
+      type: object
+      required:
+      - old_user_id
+      properties:
+        old_user_id:
+          type: integer
+          description: The user whose tasks are being transferred
+          example: 2
+        new_user_ids:
+          type: array
+          description: Target users. Required unless one of the lists below is supplied
+          items:
+            type: integer
+        owners_users:
+          type: array
+          items:
+            type: integer
+        responsible_users:
+          type: array
+          items:
+            type: integer
+        auditors_users:
+          type: array
+          items:
+            type: integer
+        accomplices_users:
+          type: array
+          items:
+            type: integer
+        template_owner_users:
+          type: array
+          items:
+            type: integer
+        template_responsible_users:
+          type: array
+          items:
+            type: integer
+        template_auditors_users:
+          type: array
+          items:
+            type: integer
+        template_accomplices_users:
+          type: array
+          items:
+            type: integer
+        access_to_templates:
+          type: array
+          items:
+            type: integer
+    CreateTimeEntry:
+      type: object
+      required:
+      - date_start
+      - date_stop
+      properties:
+        date_start:
+          type: integer
+          description: Start of the interval, Unix timestamp in seconds
+        date_stop:
+          type: integer
+          description: End of the interval, Unix timestamp in seconds. Must be later than date_start
+        comment:
+          type: string
+        date_create:
+          type: integer
+          description: Creation time, Unix timestamp in seconds. Defaults to the current time
+    UpdateTimeEntry:
+      type: object
+      properties:
+        date_start:
+          type: integer
+          description: Start of the interval, Unix timestamp in seconds
+        date_stop:
+          type: integer
+          description: End of the interval, Unix timestamp in seconds. Must be later than date_start
+        comment:
+          type: string
+    MassActionTasksDto:
+      oneOf:
+      - type: object
+        required:
+        - all
+        properties:
+          all:
+            type: boolean
+            default: true
+      - type: object
+        required:
+        - task_ids
+        properties:
+          task_ids:
+            type: array
+            items:
+              type: integer
+    MassEditTasksDto:
+      allOf:
+      - "$ref": "#/components/schemas/MassActionTasksDto"
+      - type: object
+        required:
+        - payload
+        properties:
+          payload:
+            type: object
+            properties:
+              title:
+                type: string
+              parent_id:
+                type: integer
+              setter_id:
+                type: integer
+              deadline:
+                type: integer
+              responsible_id:
+                type: integer
+              priority:
+                "$ref": "#/components/schemas/TaskPriority"
+              body:
+                type: string
+              accomplices_ids:
+                type: array
+                items:
+                  type: integer
+              auditors_ids:
+                type: array
+                items:
+                  type: integer
+              department_id:
+                type: integer
+              group_id:
+                type: integer
+              accept_result:
+                type: boolean
+              required_result:
+                type: boolean
+              time_estimate:
+                type: integer
+              time_tracking:
+                type: boolean
+              delegation:
+                type: boolean
+    CompleteComment:
+      type: object
+      properties:
+        resultCommentId:
+          type: integer
+          example: 11
+    TaskSettings:
+      type: object
+      properties:
+        fixingResult:
+          type: boolean
+          example: true
+          default: false
+        fixingResultRequiredFor:
+          type: array
+          items:
+            type: string
+          example:
+          - '2'
+          - '3'
+        acceptResult:
+          type: boolean
+          example: true
+          default: false
+        acceptResultRequiredFor:
+          type: array
+          items:
+            type: string
+          example:
+          - '4'
+          - '5'
+    TaskStatus:
+      type: string
+      enum:
+      - notScheduled
+      - scheduled
+      - inWork
+      - stopped
+      - inControl
+      - ready
+    TaskPriority:
+      type: string
+      enum:
+      - low
+      - notHigh
+      - neutral
+      - high
+      - veryHigh
+    TaskScheduler:
+      type: object
+      required:
+      - period
+      - every
+      properties:
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - year
+          description: Scheduler period
+          example: day
+        every:
+          type: integer
+          minimum: 0
+          description: Scheduler every interval
+          example: 1246
+        hour_start:
+          type: integer
+          minimum: 0
+          maximum: 86399
+          description: Scheduler start hour
+          example: 1246
+        deadline_hour:
+          type: integer
+          minimum: 0
+          maximum: 86399
+          description: Scheduler deadline hour
+          example: 1246
+        deadline_day:
+          type: integer
+          minimum: 0
+          description: Scheduler deadline day
+          example: 1246
+        active:
+          type: boolean
+          description: Scheduler active flag
+          example: false
+        day_of_week:
+          type: integer
+          minimum: 1
+          description: Scheduler day of the week
+          example: 1246
+        date_start:
+          type: string
+          format: date
+          description: Scheduler start date
+        date_stop:
+          type: integer
+          description: Scheduler stop date
+          example: 1246
+        iteration:
+          type: integer
+          minimum: 0
+          description: Scheduler iteration
+          example: 12
+        timezone_offset:
+          type: integer
+          minimum: -12
+          maximum: 14
+          description: Scheduler timezone offset from UTC, in whole hours (not seconds or minutes)
+          example: 2
+    Date:
+      type: number
+      description: timestamp in seconds
+      default: 0
+      example: 1654180120
+    FileInfoDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        entityType:
+          allOf:
+          - "$ref": "#/components/schemas/EntityTypes"
+          - example: post
+        entityId:
+          type: integer
+          format: int64
+          example: 1
+        uploadId:
+          type: string
+          format: uuid
+          example: 369c4620-adee-4526-a0d8-a1db20bcf5b2
+        originalFilename:
+          type: string
+          example: sample.jpg
+        lastModified:
+          type: integer
+          format: int64
+          example: 1664629542
+        size:
+          type: integer
+          format: int64
+          example: 123456
+        url:
+          type: string
+          example: https://aws.s3.amazonaws.com/my-bucket/61/dd/61ddc0045c05ba7537b63e63184b9203.jpg
+    EntityTypes:
+      type: string
+      enum:
+      - comment
+      - post
+      - task

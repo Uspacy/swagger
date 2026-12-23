@@ -1,0 +1,769 @@
+---
+openapi: 3.1.0
+info:
+  title: Group service
+  version: v1
+servers:
+- url: https://{domain}.uspacy.ua
+  description: Ukrainian server
+- url: https://{domain}.uspacy.eu
+  description: EU server
+- url: https://{domain}.uspacy.com.br
+  description: Brazilian server
+- url: https://{domain}.uspacy.com
+  description: International server
+tags:
+- name: groupService
+paths:
+  "/groups/v1/groups":
+    get:
+      summary: Get groups list
+      description: Get groups list
+      tags:
+      - groupService
+      parameters:
+      - "$ref": "#/components/parameters/page"
+      - "$ref": "#/components/parameters/list"
+      - "$ref": "#/components/parameters/archived"
+      - in: query
+        name: my_groups
+        schema:
+          type: boolean
+        description: If true, shows only groups of my ownership or my membership
+      - in: query
+        name: q
+        description: Text search pattern
+        schema:
+          type: string
+        example: said
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      oneOf:
+                      - "$ref": "#/components/schemas/Group"
+                      - allOf:
+                        - "$ref": "#/components/schemas/Group"
+                        - type: object
+                          properties:
+                            comments:
+                              example: "[]"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create group
+      description: Create group
+      tags:
+      - groupService
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/CreateUpdateGroupDto"
+              - type: object
+                properties:
+                  logo:
+                    type: string
+                    format: binary
+                    description: The file to upload.
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/Group"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/groups/v1/groups/{groupId}":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    get:
+      summary: Shows the group info
+      description: Shows the group info
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Group"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update group. Only available to group owner.
+      description: Update group. Only available to group owner.
+      tags:
+      - groupService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/CreateUpdateGroupDto"
+              - type: object
+                properties:
+                  archival:
+                    example: true
+                    description: true or false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Group"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete group. Only available to group owner.
+      description: Delete group. Only available to group owner.
+      tags:
+      - groupService
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/groups/v1/groups/{groupId}/upload_logo":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    post:
+      summary: Upload group logo. Only available to group owner or moderator.
+      description: Upload group logo. Only available to group owner or moderator.
+      tags:
+      - groupService
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                logo:
+                  type: string
+                  format: binary
+                  description: The file to upload. If empty, deletes the logo.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Group"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+  "/groups/v1/groups/{groupId}/attachUser/{userId}":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    - "$ref": "#/components/parameters/userId"
+    patch:
+      summary: Adding a user to a group.
+      description: Adding a user to a group. Only available to group owner or moderator.
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/groups/v1/groups/{groupId}/detachUser/{userId}":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    - "$ref": "#/components/parameters/userId"
+    patch:
+      summary: Remove user from group.
+      description: Remove user from group. Only available to group owner or moderator.
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/groups/v1/groups/{groupId}/joinGroup":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    patch:
+      summary: Adding the current user to the group.
+      description: Adding the current user to the group. Available to open groups
+        or by invitation.
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/groups/v1/groups/{groupId}/leaveGroup":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    patch:
+      summary: Remove the current user from the group.
+      description: Remove the current user from the group.
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/groups/v1/invites":
+    get:
+      summary: Getting a list of invitations to groups of the current user.
+      description: Getting a list of invitations to groups of the current user.
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groupId:
+                    type: array
+                    items:
+                      type: string
+                    example:
+                    - '2'
+                    - '5'
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+    post:
+      summary: Sending invitations to groups. Only available to group owner.
+      description: Sending invitations to groups. Only available to group owner.
+      tags:
+      - groupService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SendInviteToGroup"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/groups/v1/invites/{groupId}":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    delete:
+      summary: Refusal of an invitation. Only available to the current user.
+      description: Refusal of an invitation. Only available to the current user.
+      tags:
+      - groupService
+      responses:
+        '204':
+          description: No content
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+  "/groups/v1/transfers/user":
+    post:
+      summary: Transfer a user's groups to other users.
+      description: 'Reassigns the groups owned by, moderated by, or joined by a user
+        to other users. Choose the roles to transfer via `group_owners`, `moderators`,
+        `group_members` and/or `on_participants`; at least one target must be supplied.
+
+'
+      tags:
+      - groupService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/GroupUserTransfer"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/groups/v1/transfers/quantity":
+    post:
+      summary: Count groups to be transferred.
+      description: Returns how many groups would be reassigned for the given selection,
+        without performing the transfer.
+      tags:
+      - groupService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/GroupUserTransfer"
+      responses:
+        '200':
+          description: OK
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/groups/v1/join/{groupId}":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    get:
+      summary: Getting a list of invited users for particular private group
+      description: Getting a list of invited users for particular private group
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: integer
+                example:
+                - 2
+                - 5
+                description: The list of user ids
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/groups/v1/join/{groupId}/request":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    post:
+      summary: Add join request for private group
+      description: Add join request for private group
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+      security:
+      - bearerAuth: []
+  "/groups/v1/join/{groupId}/request/{userId}":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    - "$ref": "#/components/parameters/userId"
+    get:
+      summary: Check if user sent join request to the private group
+      description: Check if user sent join request to the private group
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/JoinRequestNotFound"
+    delete:
+      summary: Decline private group join request
+      description: Decline private group join request
+      tags:
+      - groupService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/JoinRequestNotFound"
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      example: Forbidden message
+              status:
+                type: boolean
+                example: true
+    ValidationError:
+      description: Validation error response
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                example:
+                  field_name:
+                  - The field_name field is required.
+              status:
+                type: boolean
+                example: true
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+    JoinRequestNotFound:
+      description: Join request not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      type: string
+                    default:
+                    - join request not found
+              status:
+                type: boolean
+                default: false
+  parameters:
+    page:
+      name: page
+      in: query
+      description: current page
+      required: false
+      schema:
+        type: integer
+        default: 1
+      example: 1
+    list:
+      name: list
+      in: query
+      description: how many items should be per page
+      required: false
+      schema:
+        type: number
+        default: 20
+      example: 10
+    archived:
+      name: archived
+      in: query
+      description: filter archived or non-archived group
+      required: false
+      schema:
+        type: boolean
+        default: false
+      example: true, false, 1, 0, yes, no, ""
+    groupId:
+      name: groupId
+      in: path
+      description: Group id
+      required: true
+      schema:
+        type: integer
+    userId:
+      name: userId
+      in: path
+      description: User id
+      required: true
+      schema:
+        type: integer
+  schemas:
+    Group:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Title group
+        groupType:
+          type: string
+          example: private
+        ownerId:
+          type: string
+          example: 1
+        archived:
+          type: boolean
+        description:
+          type: string
+          example: private
+        groupTheme:
+          type: string
+          example: private
+        logo:
+          type: string
+          example: "/8c/nsfkjnns486sd4f56.jpg"
+        enableColorTheme:
+          type: boolean
+        themeSettings:
+          type: object
+          properties:
+            bgColor:
+              type: string
+            iconColor:
+              type: string
+            icon:
+              type: string
+            enablePattern:
+              type: boolean
+        moderatorsIds:
+          type: array
+          items:
+            type: string
+          example:
+          - '11'
+          - '22'
+        usersIds:
+          type: array
+          items:
+            type: string
+          example:
+          - '1'
+          - '2'
+    Meta:
+      type: object
+      properties:
+        currentPage:
+          type: number
+          example: 1
+        from:
+          type: number
+          example: 1
+        lastPage:
+          type: number
+          example: 1
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              url:
+                type: string
+                example: 
+              label:
+                type: string
+                example: Previous
+              active:
+                type: boolean
+                example: false
+        path:
+          type: string
+          example: https://domain.uspacy.ua/groups/v1/groups
+        perPage:
+          type: number
+          example: 20
+        to:
+          type: number
+          example: 2
+        total:
+          type: number
+          example: 2
+    CreateUpdateGroupDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Title group
+        groupType:
+          type: string
+          example: public
+          description: Available values - public, private, secret.
+        description:
+          type: string
+          example: description group
+        groupTheme:
+          type: string
+          example: group theme
+        ownerId:
+          type: string
+          example: 1
+          description: '1'
+        moderatorsIds:
+          type: array
+          items:
+            type: string
+        usersIds:
+          type: array
+          items:
+            type: string
+      required:
+      - name
+      - groupType
+    Success:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: success
+    SendInviteToGroup:
+      type: object
+      properties:
+        groupId:
+          type: string
+          example: 1
+        userIds:
+          type: array
+          items:
+            type: string
+          example:
+          - '11'
+          - '22'
+    GroupUserTransfer:
+      type: object
+      description: Selection of which of a user's groups to reassign and to whom.
+      required:
+      - old_user_id
+      properties:
+        old_user_id:
+          type: integer
+          description: The user whose groups are being transferred
+          example: 2
+        new_user_ids:
+          type: array
+          description: Target users. Required unless one of group_owners/moderators/group_members/on_participants
+            is supplied.
+          items:
+            type: integer
+        group_owners:
+          type: array
+          items:
+            type: integer
+        moderators:
+          type: array
+          items:
+            type: integer
+        group_members:
+          type: array
+          items:
+            type: integer
+        on_participants:
+          type: boolean
