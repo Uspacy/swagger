@@ -331,105 +331,63 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
       security:
       - bearerAuth: []
-  "/tasks/v1/tasks/{taskId}/checkList":
+  "/tasks/v1/tasks/{taskId}/checklists":
     parameters:
     - "$ref": "#/components/parameters/taskId"
-    get:
-      summary: Get checklist by task id
-      description: Get checklist by task id.  and users who have access to task.
-      tags:
-      - tasksService
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  allOf:
-                  - "$ref": "#/components/schemas/CheckList"
-                  - type: object
-                    properties:
-                      checkListItemIds:
-                        type: array
-                        items:
-                          type: string
-                        example:
-                        - '2'
-                        - '3'
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
-      security:
-      - bearerAuth: []
     post:
-      summary: Create checklist for task
-      description: Create checklist for task.  and users who have access to task.
+      summary: Create a checklist in a task
+      description: Create a checklist in a task. Returns the task with its checklists.
       tags:
       - tasksService
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/CreateUpdateCheckList"
+              "$ref": "#/components/schemas/CreateCheckList"
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/CheckList"
+                "$ref": "#/components/schemas/DetailedTask"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
-  "/tasks/v1/tasks/{taskId}/checkList/{checkListId}":
+  "/tasks/v1/tasks/checklists/{checkListId}":
     parameters:
-    - "$ref": "#/components/parameters/taskId"
     - "$ref": "#/components/parameters/checkListId"
     patch:
-      summary: Update checklist for task
-      description: Update checklist for task
+      summary: Update a checklist
+      description: Update a checklist. Returns the task with its checklists.
       tags:
       - tasksService
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/CreateUpdateCheckList"
+              "$ref": "#/components/schemas/UpdateCheckList"
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/CreateUpdateCheckList"
+                "$ref": "#/components/schemas/DetailedTask"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     delete:
-      summary: Delete checklist from task by id
-      description: Delete checklist from task by id
-      tags:
-      - tasksService
-      responses:
-        '204':
-          description: No content
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
-      security:
-      - bearerAuth: []
-  "/tasks/v1/checkList/{checkListId}":
-    parameters:
-    - "$ref": "#/components/parameters/checkListId"
-    get:
-      summary: Get checklist items by id
-      description: Get checklist items by id
+      summary: Delete a checklist
+      description: Delete a checklist. Returns the task with its checklists.
       tags:
       - tasksService
       responses:
@@ -438,90 +396,78 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  allOf:
-                  - type: object
-                    properties:
-                      id:
-                        type: string
-                        description: checklist item id
-                        example: 1
-                  - "$ref": "#/components/schemas/CheckListItem"
+                "$ref": "#/components/schemas/DetailedTask"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
       security:
       - bearerAuth: []
+  "/tasks/v1/tasks/checklists/{checkListId}/items":
+    parameters:
+    - "$ref": "#/components/parameters/checkListId"
     post:
-      summary: Create checklist for task
-      description: Create checklist for task
+      summary: Add an item to a checklist
+      description: Add an item to a checklist. Returns the task with its checklists.
       tags:
       - tasksService
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/CheckListItem"
+              "$ref": "#/components/schemas/CreateCheckListItem"
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                allOf:
-                - type: object
-                  properties:
-                    id:
-                      type: string
-                      description: checklist item id
-                      example: 1
-                - "$ref": "#/components/schemas/CheckListItem"
+                "$ref": "#/components/schemas/DetailedTask"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
-  "/tasks/v1/checkList/{checkListId}/{checkListItemId}":
+  "/tasks/v1/tasks/checklists/{checkListId}/items/{checkListItemId}":
     parameters:
     - "$ref": "#/components/parameters/checkListId"
     - "$ref": "#/components/parameters/checkListItemId"
-    delete:
-      summary: Delete item to checklist by id
-      description: Delete item to checklist by id
-      tags:
-      - tasksService
-      responses:
-        '204':
-          description: No content
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
-      security:
-      - bearerAuth: []
     patch:
-      summary: Update checklist for task
-      description: Update checklist for task
+      summary: Update a checklist item
+      description: Update a checklist item. Returns the task with its checklists.
       tags:
       - tasksService
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/CheckListItem"
+              "$ref": "#/components/schemas/UpdateCheckListItem"
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                allOf:
-                - type: object
-                  properties:
-                    id:
-                      type: string
-                      description: checklist item id
-                      example: 1
-                - "$ref": "#/components/schemas/CheckListItem"
+                "$ref": "#/components/schemas/DetailedTask"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete a checklist item
+      description: Delete a checklist item. Returns the task with its checklists.
+      tags:
+      - tasksService
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DetailedTask"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
       security:
@@ -584,52 +530,6 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
-      security:
-      - bearerAuth: []
-  "/tasks/v1/transferToUser":
-    post:
-      summary: Transfer tasks to another user.
-      description: Transfer tasks to another user.
-      tags:
-      - tasksService
-      requestBody:
-        content:
-          application/json:
-            schema:
-              "$ref": "#/components/schemas/TransferTask"
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                allOf:
-                - "$ref": "#/components/schemas/TransferTasksSuccess"
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
-      security:
-      - bearerAuth: []
-  "/tasks/v1/transferToDepartment":
-    post:
-      summary: Transfer tasks to department.
-      description: Transfer tasks to department.
-      tags:
-      - tasksService
-      requestBody:
-        content:
-          application/json:
-            schema:
-              "$ref": "#/components/schemas/TransferTasksToDepartment"
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                allOf:
-                - "$ref": "#/components/schemas/TransferTasksSuccess"
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
       security:
       - bearerAuth: []
   "/tasks/v1/tasks/{taskId}/start":
@@ -1044,11 +944,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                time:
-                  type: integer
-                  description: Duration in seconds
+              "$ref": "#/components/schemas/CreateTimeEntry"
       responses:
         '201':
           description: Created
@@ -1101,7 +997,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
+              "$ref": "#/components/schemas/UpdateTimeEntry"
       responses:
         '200':
           description: OK
@@ -1141,7 +1037,7 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/GroupUserTransfer"
+              "$ref": "#/components/schemas/TaskUserTransfer"
       responses:
         '200':
           description: OK
@@ -1158,7 +1054,7 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/GroupUserTransfer"
+              "$ref": "#/components/schemas/TaskUserTransfer"
       responses:
         '200':
           description: OK
@@ -1171,33 +1067,6 @@ paths:
       summary: Stop the running task transfer
       tags:
       - tasksService
-      responses:
-        '200':
-          description: OK
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
-      security:
-      - bearerAuth: []
-  "/tasks/v1/scheduler/run_scheduler":
-    post:
-      summary: Run the task scheduler
-      description: Triggers the recurring/one-time template scheduler run.
-      tags:
-      - tasksService
-      responses:
-        '200':
-          description: OK
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
-      security:
-      - bearerAuth: []
-  "/tasks/v1/scheduler/{taskId}/reset_next_run":
-    post:
-      summary: Reset the next scheduled run for a template
-      tags:
-      - tasksService
-      parameters:
-      - "$ref": "#/components/parameters/taskId"
       responses:
         '200':
           description: OK
@@ -1693,34 +1562,131 @@ components:
           type: string
           description: Task id
           example: 1
-    CheckList:
+    CreateCheckList:
       type: object
+      required:
+      - name
       properties:
-        id:
+        name:
           type: string
-          description: checklist id
-          example: 1
-        title:
-          type: string
+          description: Checklist name, up to 255 characters
           example: New checklist
-    CreateUpdateCheckList:
+        sort:
+          type: integer
+          description: Sort order
+    UpdateCheckList:
       type: object
       properties:
-        title:
+        name:
           type: string
+          description: Checklist name
           example: New checklist
-    CheckListItem:
+        sort:
+          type: integer
+          description: Sort order
+    CreateCheckListItem:
       type: object
+      required:
+      - title
       properties:
         title:
           type: string
+          description: Item text
           example: First item
-        responsibleId:
-          description: ID of responsible person
+        sort:
+          type: integer
+          description: Sort order
+    UpdateCheckListItem:
+      type: object
+      properties:
+        title:
           type: string
-          example: 1
-        deadline:
-          "$ref": "#/components/schemas/Date"
+          description: Item text
+          example: First item
+        done:
+          type: boolean
+          description: Whether the item is completed
+        sort:
+          type: integer
+          description: Sort order
+    TaskUserTransfer:
+      type: object
+      required:
+      - old_user_id
+      properties:
+        old_user_id:
+          type: integer
+          description: The user whose tasks are being transferred
+          example: 2
+        new_user_ids:
+          type: array
+          description: Target users. Required unless one of the lists below is supplied
+          items:
+            type: integer
+        owners_users:
+          type: array
+          items:
+            type: integer
+        responsible_users:
+          type: array
+          items:
+            type: integer
+        auditors_users:
+          type: array
+          items:
+            type: integer
+        accomplices_users:
+          type: array
+          items:
+            type: integer
+        template_owner_users:
+          type: array
+          items:
+            type: integer
+        template_responsible_users:
+          type: array
+          items:
+            type: integer
+        template_auditors_users:
+          type: array
+          items:
+            type: integer
+        template_accomplices_users:
+          type: array
+          items:
+            type: integer
+        access_to_templates:
+          type: array
+          items:
+            type: integer
+    CreateTimeEntry:
+      type: object
+      required:
+      - date_start
+      - date_stop
+      properties:
+        date_start:
+          type: integer
+          description: Start of the interval, Unix timestamp in seconds
+        date_stop:
+          type: integer
+          description: End of the interval, Unix timestamp in seconds. Must be later than date_start
+        comment:
+          type: string
+        date_create:
+          type: integer
+          description: Creation time, Unix timestamp in seconds. Defaults to the current time
+    UpdateTimeEntry:
+      type: object
+      properties:
+        date_start:
+          type: integer
+          description: Start of the interval, Unix timestamp in seconds
+        date_stop:
+          type: integer
+          description: End of the interval, Unix timestamp in seconds. Must be later than date_start
+        comment:
+          type: string
     MassActionTasksDto:
       oneOf:
       - type: object
@@ -1784,60 +1750,6 @@ components:
                 type: boolean
               delegation:
                 type: boolean
-    TransferTask:
-      type: object
-      properties:
-        oldUserId:
-          type: string
-          example: 2
-        newUserId:
-          type: string
-          example: 55
-        owner:
-          type: boolean
-          example: true
-        responsible:
-          type: boolean
-          example: false
-      required:
-      - oldUserId
-      - newUserId
-    TransferTasksSuccess:
-      type: object
-      properties:
-        status:
-          type: boolean
-          example: true
-        countOwnerTasks:
-          type: integer
-          example: 2
-        countResponsibleTasks:
-          type: integer
-          example: 4
-    TransferTasksToDepartment:
-      type: object
-      properties:
-        oldUserId:
-          type: string
-          example: 2
-        departmentUserIds:
-          type: array
-          items:
-            type: string
-          example:
-          - '11'
-          - '22'
-        owner:
-          type: boolean
-          example: true
-          default: false
-        responsible:
-          type: boolean
-          example: false
-          default: false
-      required:
-      - oldUserId
-      - newUserId
     CompleteComment:
       type: object
       properties:
@@ -1869,36 +1781,6 @@ components:
           example:
           - '4'
           - '5'
-    GroupUserTransfer:
-      type: object
-      description: Selection of which of a user's groups to reassign and to whom.
-      required:
-      - old_user_id
-      properties:
-        old_user_id:
-          type: integer
-          description: The user whose groups are being transferred
-          example: 2
-        new_user_ids:
-          type: array
-          description: Target users. Required unless one of group_owners/moderators/group_members/on_participants
-            is supplied.
-          items:
-            type: integer
-        group_owners:
-          type: array
-          items:
-            type: integer
-        moderators:
-          type: array
-          items:
-            type: integer
-        group_members:
-          type: array
-          items:
-            type: integer
-        on_participants:
-          type: boolean
     TaskStatus:
       type: string
       enum:

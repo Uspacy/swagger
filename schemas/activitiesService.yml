@@ -635,18 +635,18 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
       security:
         - bearerAuth: []
-  /activities/v1/integrations/calendars/{provider}/activate_sync/{calendar_id}:
+  /activities/v1/integrations/calendars/{provider}/activate_sync/{integration_id}:
     patch:
       tags:
         - calendars
       summary: Activate sync for a calendar
       parameters:
         - $ref: "#/components/parameters/provider"
-        - name: calendar_id
+        - name: integration_id
           in: path
           required: true
           schema:
-            type: string
+            type: integer
       responses:
         "200":
           description: Sync activated

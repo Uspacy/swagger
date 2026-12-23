@@ -1546,8 +1546,8 @@ paths:
       in: path
       required: true
       schema:
-        type: integer
-      description: OAuth client ID
+        type: string
+      description: The client_id of the OAuth client
     patch:
       summary: Update an OAuth client
       tags:
@@ -1556,7 +1556,7 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/OAuthClientInput"
+              "$ref": "#/components/schemas/OAuthClientUpdate"
       responses:
         '200':
           description: OK
@@ -1571,8 +1571,8 @@ paths:
       tags:
       - usersService
       responses:
-        '204':
-          description: No content
+        '200':
+          description: OK
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
       security:
@@ -1663,7 +1663,7 @@ components:
       required: false
       schema:
         type: string
-      example: rar.stas@gmail.com
+      example: user@example.com
     searchFirstName:
       name: firstName
       in: query
@@ -1677,7 +1677,7 @@ components:
       required: false
       schema:
         type: string
-      example: Raranetskyi
+      example: Smith
     departmentId:
       name: departmentId
       in: path
@@ -1794,7 +1794,7 @@ components:
           example: Stas
         lastName:
           type: string
-          example: Raranetskyi
+          example: Smith
         patronymic:
           type: string
           example: ''
@@ -1897,7 +1897,7 @@ components:
           example: Stas
         lastName:
           type: string
-          example: Raranetskyi
+          example: Smith
         patronymic:
           type: string
         position:
@@ -2438,7 +2438,7 @@ components:
         webhook_url:
           type: string
           format: uri
-          example: https://domain.uspacy.ua/company/v1/incoming_webhooks/run/biUPE8eDUqfZoguv03AqISYEWkSd6BZD
+          example: https://domain.uspacy.ua/company/v1/incoming_webhooks/run/WEBHOOK_TOKEN
     IncomingWebhookDto:
       type: object
       properties:
@@ -2567,6 +2567,19 @@ components:
           items:
             type: string
             example: crm.leads.view
+    OAuthClientUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        permissions:
+          type: array
+          description: Permission strings in the form `<module>.<entity>.<action>`
+            where action is one of create/view/edit/delete.
+          items:
+            type: string
+            example: crm.leads.view
     Date:
       type: number
       description: timestamp in seconds
@@ -2637,7 +2650,7 @@ components:
             example: https://www.facebook.com
     Email:
       type: string
-      example: rar.stas@gmail.com
+      example: user@example.com
     SystemAvailableLangs:
       type: string
       enum:
@@ -2723,7 +2736,7 @@ components:
           example: Stas
         lastName:
           type: string
-          example: Raranetskyi
+          example: Smith
         avatar:
           type: string
           example: path to avatar

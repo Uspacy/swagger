@@ -68,6 +68,11 @@ paths:
           application/json:
             schema:
               type: object
+              properties:
+                client_id:
+                  type: string
+                client_secret:
+                  type: string
       responses:
         '200':
           description: OK
@@ -382,7 +387,7 @@ components:
       required: false
       schema:
         type: string
-      example: rar.stas@gmail.com
+      example: user@example.com
   schemas:
     SignInDto:
       type: object
@@ -404,10 +409,10 @@ components:
           example: 720
         jwt:
           type: string
-          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjEyMzEyMzEyMyIsImZpcnN0TmFtZSI6IlN0YXMiLCJsYXN0TmFtZSI6IlJhcmFuZXRza3lpIiwiZW1haWwiOiJyYXIuc3Rhc0BnbWFpbC5jb20iLCJyb2xlcyI6WyJVU0VSIiwiQURNSU4iLCJPV05FUiJdfQ.au16u5LHJqdvhiPrpXDhN4NZn8Cae09I6BEmed7mt8w
+          example: <token>
         refreshToken:
           type: string
-          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjEyMzEyMzEyMyIsImZpcnN0TmFtZSI6IlN0YXMiLCJsYXN0TmFtZSI6IlJhcmFuZXRza3lpIiwiZW1haWwiOiJyYXIuc3Rhc0BnbWFpbC5jb20iLCJyb2xlcyI6WyJVU0VSIiwiQURNSU4iLCJPV05FUiJdfQ.au16u5LHJqdvhiPrpXDhN4NZn8Cae09I6BEmed7mt8w
+          example: <token>
     ConfirmEmailDto:
       type: object
       required:
@@ -455,7 +460,7 @@ components:
         email: example@gmail.com
         password: '12345678'
         firstName: Stas
-        lastName: Raranetskyi
+        lastName: Smith
     User:
       type: object
       properties:
@@ -467,7 +472,7 @@ components:
           example: Stas
         lastName:
           type: string
-          example: Raranetskyi
+          example: Smith
         patronymic:
           type: string
           example: ''
@@ -556,7 +561,7 @@ components:
           example: 12345678
     Email:
       type: string
-      example: rar.stas@gmail.com
+      example: user@example.com
     Date:
       type: number
       description: timestamp in seconds

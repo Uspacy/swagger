@@ -40,8 +40,6 @@ tags:
     description: Recycle bin for deleted CRM items
   - name: transfers
     description: User data transfers between CRM users
-  - name: analytics
-    description: Sales funnel analytics
   - name: regions
     description: Regions and localization references
 paths:
@@ -4948,54 +4946,6 @@ paths:
           description: OK
         "401":
           $ref: "#/components/responses/UnauthorizedError"
-      security:
-        - bearerAuth: []
-  /crm/v1/analytics/funnels:
-    get:
-      tags:
-        - analytics
-      summary: Get funnel stage analytics
-      description: Returns conversion analytics for the stages of a sales funnel, optionally filtered by date range, user, and excluded stages.
-      parameters:
-        - name: entity_type
-          in: query
-          required: true
-          schema:
-            type: string
-          description: Entity table name (e.g. leads, deals)
-          example: deals
-        - name: funnel_id
-          in: query
-          required: true
-          schema:
-            type: integer
-        - name: excluded_stage_ids
-          in: query
-          schema:
-            type: array
-            items:
-              type: integer
-        - name: date_from
-          in: query
-          schema:
-            type: integer
-          description: Range start as a Unix timestamp
-        - name: date_to
-          in: query
-          schema:
-            type: integer
-          description: Range end as a Unix timestamp
-        - name: user_id
-          in: query
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Successful response
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "422":
-          $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
 components:

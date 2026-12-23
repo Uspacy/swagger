@@ -220,8 +220,6 @@ components:
       type: object
       required:
         - title
-        - author_id
-        - date
       properties:
         title:
           type: string
@@ -229,6 +227,7 @@ components:
           type: string
         author_id:
           type: integer
+          description: Used only when an administrator creates the post. The current user by default
         author_mood:
           $ref: "#/components/schemas/AuthorMood"
         date:
