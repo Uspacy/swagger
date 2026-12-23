@@ -19,6 +19,7 @@ jobs:
 
       # api.yml and the service files listed in the script share one ReadMe definition.
       # ReadMe replaces a definition as a whole, so they are uploaded as one file.
+      # This upload goes first: it takes the methods of the separate files out of the shared definition.
       - name: Bundle api.yml with its service files
         run: |
           npm install --no-save js-yaml@4.3.3
@@ -28,6 +29,41 @@ jobs:
         uses: readmeio/rdme@v8
         with:
           rdme: openapi build/api.json --key=${{ secrets.README_API_KEY }} --id=652420c1e726c6001363e803
+
+      - name: Run `openapi` command on authService.yml 🚀
+        uses: readmeio/rdme@v8
+        with:
+          rdme: openapi schemas/authService.yml --key=${{ secrets.README_API_KEY }} --id=6b2b7e8bb70b4e8fea70b99c
+
+      - name: Run `openapi` command on usersService.yml 🚀
+        uses: readmeio/rdme@v8
+        with:
+          rdme: openapi schemas/usersService.yml --key=${{ secrets.README_API_KEY }} --id=6b2b7f47c18842a07051e6df
+
+      - name: Run `openapi` command on tasksService.yml 🚀
+        uses: readmeio/rdme@v8
+        with:
+          rdme: openapi schemas/tasksService.yml --key=${{ secrets.README_API_KEY }} --id=6b2b7f34464bde008c52e93d
+
+      - name: Run `openapi` command on filesService.yml 🚀
+        uses: readmeio/rdme@v8
+        with:
+          rdme: openapi schemas/filesService.yml --key=${{ secrets.README_API_KEY }} --id=6b2b7eb0b0ed390f8c46b760
+
+      - name: Run `openapi` command on groupService.yml 🚀
+        uses: readmeio/rdme@v8
+        with:
+          rdme: openapi schemas/groupService.yml --key=${{ secrets.README_API_KEY }} --id=6b2b7ef5f60079b1b9a58526
+
+      - name: Run `openapi` command on emailService.yml 🚀
+        uses: readmeio/rdme@v8
+        with:
+          rdme: openapi schemas/emailService.yml --key=${{ secrets.README_API_KEY }} --id=6b2b7ed7b33037e209b9a88b
+
+      - name: Run `openapi` command on historyService.yml 🚀
+        uses: readmeio/rdme@v8
+        with:
+          rdme: openapi schemas/historyService.yml --key=${{ secrets.README_API_KEY }} --id=6b2b7f1aee404193939dd196
 
       - name: Run `openapi` command on commentsService.yml 🚀
         uses: readmeio/rdme@v8
