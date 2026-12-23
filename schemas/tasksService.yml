@@ -1546,7 +1546,10 @@ components:
           description: Deadline day
         timezone_offset:
           type: integer
-          description: Timezone offset
+          minimum: -12
+          maximum: 14
+          description: Timezone offset from UTC, in whole hours (not seconds or minutes). Used with deadline_day and deadline_hour
+          example: 2
         delegation:
           type: boolean
           description: Delegation flag
@@ -1974,8 +1977,10 @@ components:
           example: 12
         timezone_offset:
           type: integer
-          description: Scheduler timezone offset
-          example: 1246
+          minimum: -12
+          maximum: 14
+          description: Scheduler timezone offset from UTC, in whole hours (not seconds or minutes)
+          example: 2
     Date:
       type: number
       description: timestamp in seconds
