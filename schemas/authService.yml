@@ -189,15 +189,15 @@ paths:
                     position:
                       example: ''
                     phone:
-                      example: "[]"
+                      example: []
                     birthday:
                       example: 0
                     roles:
-                      example: '["Employee"]'
+                      example: ["Employee"]
                     departmentsIds:
-                      example: "[]"
+                      example: []
                     socialMedia:
-                      example: "[]"
+                      example: []
           description: Created
         '401':
           "$ref": "#/components/responses/UnauthorizedError"

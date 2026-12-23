@@ -708,12 +708,10 @@ components:
           type: array
           items:
             type: string
-            format: binary
         usersIds:
           type: array
           items:
             type: string
-            format: binary
       required:
       - name
       - groupType

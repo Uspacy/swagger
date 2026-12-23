@@ -2713,8 +2713,9 @@ components:
           - entity_crm
           example: entity_crm
         table_name:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: leads
         actions:
           type: array

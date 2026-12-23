@@ -774,12 +774,14 @@ components:
           type: integer
           example: 993
         smtp_host:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: smtp.gmail.com
         smtp_port:
-          type: integer
-          nullable: true
+          type:
+          - integer
+          - "null"
           example: 587
         email:
           type: string
@@ -811,8 +813,9 @@ components:
           type: integer
           example: 1729099182
         oauth_provider:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: 
         crm_integration_enabled:
           type: boolean
@@ -886,20 +889,24 @@ components:
           type: string
           example: securepassword123
         imap_host:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: imap.gmail.com
         imap_port:
-          type: integer
-          nullable: true
+          type:
+          - integer
+          - "null"
           example: 993
         smtp_host:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: smtp.gmail.com
         smtp_port:
-          type: integer
-          nullable: true
+          type:
+          - integer
+          - "null"
           example: 587
     EmailCredentialsItem:
       type: object
@@ -920,12 +927,14 @@ components:
           type: integer
           example: 993
         smtp_host:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: smtp.gmail.com
         smtp_port:
-          type: integer
-          nullable: true
+          type:
+          - integer
+          - "null"
           example: 587
         email:
           type: string
@@ -961,12 +970,14 @@ components:
           type: integer
           example: 993
         smtp_host:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: smtp.gmail.com
         smtp_port:
-          type: integer
-          nullable: true
+          type:
+          - integer
+          - "null"
           example: 587
     StoreEmailSettings:
       type: object
@@ -1267,8 +1278,9 @@ components:
           type: integer
           example: 10
         parent_id:
-          type: integer
-          nullable: true
+          type:
+          - integer
+          - "null"
           example: 
         folder_name:
           type: string

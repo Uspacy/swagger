@@ -6135,8 +6135,9 @@ components:
         - call_type
         - from
     CallEventUtmTags:
-      type: object
-      nullable: true
+      type:
+      - object
+      - "null"
       description: Optional UTM tags associated with the call event
       properties:
         utm_source:
@@ -6149,12 +6150,14 @@ components:
           type: string
           example: summer_sale
         utm_term:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: crm_software
         utm_content:
-          type: string
-          nullable: true
+          type:
+          - string
+          - "null"
           example: banner_ad
       required:
         - utm_source
