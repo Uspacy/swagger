@@ -79,3 +79,25 @@ jobs:
         uses: readmeio/rdme@v9.0.3
         with:
           rdme: openapi validate schemas/historyService.yml
+
+      - name: Validate search.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/search.yml
+
+      - name: Validate fileimport.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate schemas/fileimport.yml
+
+      # api.yml and the service files listed in the script share one ReadMe definition.
+      # ReadMe replaces a definition as a whole, so they are uploaded as one file.
+      - name: Bundle api.yml with its service files
+        run: |
+          npm install --no-save js-yaml@4.3.3
+          node scripts/bundle-api.mjs
+
+      - name: Validate the bundled api.yml 🚀
+        uses: readmeio/rdme@v9.0.3
+        with:
+          rdme: openapi validate build/api.json

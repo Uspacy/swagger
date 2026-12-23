@@ -17,10 +17,17 @@ jobs:
       - name: Check out repo 📚
         uses: actions/checkout@v3
 
-      - name: Run `openapi` command on api.yml 🚀
+      # api.yml and the service files listed in the script share one ReadMe definition.
+      # ReadMe replaces a definition as a whole, so they are uploaded as one file.
+      - name: Bundle api.yml with its service files
+        run: |
+          npm install --no-save js-yaml@4.3.3
+          node scripts/bundle-api.mjs
+
+      - name: Run `openapi` command on the bundled api.yml 🚀
         uses: readmeio/rdme@v8
         with:
-          rdme: openapi schemas/api.yml --key=${{ secrets.README_API_KEY }} --id=652420c1e726c6001363e803
+          rdme: openapi build/api.json --key=${{ secrets.README_API_KEY }} --id=652420c1e726c6001363e803
 
       - name: Run `openapi` command on commentsService.yml 🚀
         uses: readmeio/rdme@v8
@@ -46,52 +53,3 @@ jobs:
         uses: readmeio/rdme@v8
         with:
           rdme: openapi schemas/crmService.yml --key=${{ secrets.README_API_KEY }} --id=69916c1ca5a214942bf2eb38
-
-      # ─────────────────────────────────────────────────────────────────────────
-      # NEW per-service definitions split out of api.yml.
-      # Each needs its OWN ReadMe API definition id. Create one per file with:
-      #   rdme openapi schemas/<file>.yml --key=$README_API_KEY --create
-      # (or via the ReadMe dashboard), then paste the returned id into --id below
-      # and uncomment the step. Steps are left commented so CI does not fail
-      # while the ids are pending.
-      # ─────────────────────────────────────────────────────────────────────────
-
-      # - name: Run `openapi` command on authService.yml 🚀
-      #   uses: readmeio/rdme@v8
-      #   with:
-      #     rdme: openapi schemas/authService.yml --key=${{ secrets.README_API_KEY }} --id=REPLACE_WITH_READLME_ID
-
-      # - name: Run `openapi` command on usersService.yml 🚀
-      #   uses: readmeio/rdme@v8
-      #   with:
-      #     rdme: openapi schemas/usersService.yml --key=${{ secrets.README_API_KEY }} --id=REPLACE_WITH_READLME_ID
-
-      # - name: Run `openapi` command on tasksService.yml 🚀
-      #   uses: readmeio/rdme@v8
-      #   with:
-      #     rdme: openapi schemas/tasksService.yml --key=${{ secrets.README_API_KEY }} --id=REPLACE_WITH_READLME_ID
-
-      # - name: Run `openapi` command on filesService.yml 🚀
-      #   uses: readmeio/rdme@v8
-      #   with:
-      #     rdme: openapi schemas/filesService.yml --key=${{ secrets.README_API_KEY }} --id=REPLACE_WITH_READLME_ID
-
-      # - name: Run `openapi` command on groupService.yml 🚀
-      #   uses: readmeio/rdme@v8
-      #   with:
-      #     rdme: openapi schemas/groupService.yml --key=${{ secrets.README_API_KEY }} --id=REPLACE_WITH_READLME_ID
-
-      # - name: Run `openapi` command on appService.yml 🚀
-      #   uses: readmeio/rdme@v8
-      #   with:
-      #     rdme: openapi schemas/appService.yml --key=${{ secrets.README_API_KEY }} --id=REPLACE_WITH_READLME_ID
-
-      # - name: Run `openapi` command on emailService.yml 🚀
-      #   uses: readmeio/rdme@v8
-      #   with:
-      #     rdme: openapi schemas/emailService.yml --key=${{ secrets.README_API_KEY }} --id=REPLACE_WITH_READLME_ID
-
-      # - name: Run `openapi` command on historyService.yml 🚀
-      #   uses: readmeio/rdme@v8
-      #   with:
-      #     rdme: openapi schemas/historyService.yml --key=${{ secrets.README_API_KEY }} --id=REPLACE_WITH_READLME_ID

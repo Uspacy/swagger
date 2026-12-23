@@ -31,8 +31,8 @@ info:
     ```json
     {
       "expiry_date": 1683649235,
-      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjEyMzEyMzEyMyIsImZpcnN0TmFtZSI6IlN0YXMiLCJsYXN0TmFtZSI6IlJhcmFuZXRza3lpIiwiZW1haWwiOiJyYXIuc3Rhc0BnbWFpbC5jb20iLCJyb2xlcyI6WyJVU0VSIiwiQURNSU4iLCJPV05FUiJdfQ.au16u5LHJqdvhiPrpXDhN4NZn8Cae09I6BEmed7mt8w",
-      "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjEyMzEyMzEyMyIsImZpcnN0TmFtZSI6IlN0YXMiLCJsYXN0TmFtZSI6IlJhcmFuZXRza3lpIiwiZW1haWwiOiJyYXIuc3Rhc0BnbWFpbC5jb20iLCJyb2xlcyI6WyJVU0VSIiwiQURNSU4iLCJPV05FUiJdfQ.au16u5LHJqdvhiPrpXDhN4NZn8Cae09I6BEmed7mt8w"
+      "token": "<token>",
+      "refresh_token": "<token>"
     }
     ```
     You need to save ```token```, ```refresh_token``` and ```expiry_date```  in your database. You will need to use ```token``` to make requests to Uspacy API. ```refresh_token``` is used to refresh ```token``` when it expires.
@@ -51,27 +51,9 @@ servers:
   - url: https://{domain}.uspacy.com
     description: International server
 
+# The methods live in one file per service. scripts/bundle-api.mjs joins the files that share this
+# ReadMe definition; the other services have their own definitions, see .github/workflows/rdme-openapi.yml.
 tags: []
-  # Every service has been split into its own file (one ReadMe definition each).
-  # This api.yml now serves as the API overview / introduction only.
-  # - name: authService        (moved to authService.yml)
-  # - name: usersService       (moved to usersService.yml)
-  # - name: tasksService       (moved to tasksService.yml)
-  # - name: filesService       (moved to filesService.yml)
-  # - name: groupService       (moved to groupService.yml)
-  # - name: appService         (moved to appService.yml)
-  # - name: emailService       (moved to emailService.yml)
-  # - name: history            (moved to historyService.yml)
-  # - name: searchService      (moved to search.yml)
-  # - name: fileImport         (moved to fileimport.yml)
-  # - name: crmService         (moved to crmService.yml)
-  # - name: activitiesService  (moved to activitiesService.yml)
-  # - name: commentsService    (moved to commentsService.yml)
-  # - name: newsFeedService    (moved to newsFeedService.yml)
-  # - name: messenger          (moved to messenger.yml)
-
-# All service paths have been separated into per-service files under schemas/.
-# See the tag list above for the file that documents each service.
 paths: {}
 
 components:
