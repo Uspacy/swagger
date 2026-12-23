@@ -1046,85 +1046,6 @@ paths:
         - search
       security:
         - bearer: []
-  /messenger/v1/messages/bulk/status:
-    patch:
-      operationId: MessagesController_bulkUpdateStatus
-      summary: Bulk update message statuses
-      description: Updates the delivery/read status of multiple messages at once.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - messagesIds
-              properties:
-                messagesIds:
-                  type: array
-                  items:
-                    type: string
-                status:
-                  $ref: "#/components/schemas/EMessageStatus"
-                statusText:
-                  type: string
-      responses:
-        "200":
-          description: Updated messages
-      tags:
-        - messages
-      security:
-        - bearer: []
-  /messenger/v1/messages/{id}/status:
-    patch:
-      operationId: MessagesController_updateStatus
-      summary: Update a message status
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                status:
-                  $ref: "#/components/schemas/EMessageStatus"
-                statusText:
-                  type: string
-      responses:
-        "200":
-          description: Updated message
-      tags:
-        - messages
-      security:
-        - bearer: []
-  /messenger/v1/chats/findByGroupId:
-    get:
-      operationId: ChatsController_findByGroupId
-      summary: Find a chat by group ID
-      description: Retrieves the chat linked to the given collaboration group.
-      parameters:
-        - name: groupId
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: The matching chat
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ChatResponseDto"
-      tags:
-        - chats
-      security:
-        - bearer: []
   /messenger/v1/user-settings:
     get:
       operationId: UserSettingsController_get
@@ -1415,104 +1336,6 @@ paths:
         - chat-entity-relations
       security:
         - bearer: []
-  /messenger/v1/widgets:
-    post:
-      operationId: WidgetsController_create
-      summary: Create a widget
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateWidgetDto"
-      responses:
-        "201":
-          description: Created widget
-      tags:
-        - widgets
-      security:
-        - bearer: []
-    get:
-      operationId: WidgetsController_getList
-      summary: Get widgets list
-      parameters:
-        - name: page
-          in: query
-          schema:
-            type: integer
-            default: 1
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 20
-      responses:
-        "200":
-          description: List of widgets
-      tags:
-        - widgets
-      security:
-        - bearer: []
-  /messenger/v1/widgets/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-    get:
-      operationId: WidgetsController_getById
-      summary: Get a widget
-      responses:
-        "200":
-          description: The widget
-      tags:
-        - widgets
-      security:
-        - bearer: []
-    patch:
-      operationId: WidgetsController_updateById
-      summary: Update a widget
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateWidgetDto"
-      responses:
-        "200":
-          description: Updated widget
-      tags:
-        - widgets
-      security:
-        - bearer: []
-    delete:
-      operationId: WidgetsController_deleteById
-      summary: Delete a widget
-      responses:
-        "204":
-          description: No content
-      tags:
-        - widgets
-      security:
-        - bearer: []
-  /messenger/v1/widgets/{id}/regenerate:
-    post:
-      operationId: WidgetsController_regenerate
-      summary: Regenerate a widget token
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Widget with a regenerated token
-      tags:
-        - widgets
-      security:
-        - bearer: []
 info:
   title: Messenger service
   description: "API for managing chats, messages, and other messenger-related functionalities."
@@ -1553,13 +1376,6 @@ components:
       bearerFormat: JWT
       type: http
   schemas:
-    EMessageStatus:
-      type: string
-      enum:
-        - sent
-        - delivered
-        - read
-        - error
     QuickReplyStatus:
       type: string
       enum:
@@ -1619,22 +1435,6 @@ components:
           type: string
           example: "123"
           description: The entity ID from the external service
-    CreateWidgetDto:
-      type: object
-      required:
-        - name
-        - nameExternalLine
-      properties:
-        name:
-          type: string
-        nameExternalLine:
-          type: string
-        settings:
-          type: object
-          description: Widget appearance and behaviour settings
-        config:
-          type: object
-          description: Widget form and CRM binding configuration
     UserSettingsDto:
       type: object
       properties:
