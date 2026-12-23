@@ -9,18 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 import yaml from 'js-yaml';
 
 // In the order of the sections in the ReadMe sidebar
-const BUNDLED = [
-  'authService.yml',
-  'usersService.yml',
-  'tasksService.yml',
-  'filesService.yml',
-  'groupService.yml',
-  'search.yml',
-  'fileimport.yml',
-  'appService.yml',
-  'emailService.yml',
-  'historyService.yml',
-];
+const BUNDLED = ['search.yml', 'fileimport.yml', 'appService.yml'];
 
 // Not published to ReadMe
 const UNPUBLISHED = ['import.yml'];
