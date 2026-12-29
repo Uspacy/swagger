@@ -5501,9 +5501,14 @@ components:
         title:
           type: string
         owner:
-          type: integer
+          type:
+            - integer
+            - string
         kanban_stage_id:
-          type: integer
+          type:
+            - integer
+            - string
+          description: An empty string for records without stages, such as contacts and companies
       additionalProperties: true
     CrmEntityResponce:
       type: object
