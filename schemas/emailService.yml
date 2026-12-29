@@ -925,14 +925,14 @@ components:
           - string
           - "null"
           description: The status before the mailbox was blocked
-          example: 
+          example: null
         smtp_error_code:
           type:
           - string
           - "null"
           description: Why the mailbox cannot send letters. `smtp_auth_failed` means the
             SMTP server refused the password.
-          example: 
+          example: null
         created_at:
           type: integer
           example: 1711385960
@@ -943,13 +943,13 @@ components:
           type:
           - string
           - "null"
-          example: 
+          example: null
         gmail_history_id:
           type:
           - integer
           - "null"
           description: The sync position of a mailbox connected with a Google account
-          example: 
+          example: null
         crm_integration_enabled:
           type: boolean
           example: false
@@ -1435,7 +1435,7 @@ components:
           type:
           - integer
           - "null"
-          example: 
+          example: null
         folder_name:
           type: string
           example: INBOX
@@ -1486,7 +1486,7 @@ components:
           - integer
           - "null"
           description: The sync position of the folder on the mail server
-          example: 
+          example: null
         error_message_count:
           type: integer
           description: The number of letters that could not be sent. Only in `GET /email/v1/folders`,
@@ -1508,7 +1508,7 @@ components:
             type:
             - integer
             - "null"
-            example: 
+            example: null
     EmailSignature:
       type: object
       properties:
@@ -1656,7 +1656,7 @@ components:
           - integer
           - "null"
           description: The ID of the user who changed the CRM links last
-          example: 
+          example: null
         created_at:
           type: string
           format: date-time
@@ -1862,7 +1862,7 @@ components:
                   - integer
                   - "null"
                   description: The folder the letter goes to after it is sent
-                  example: 
+                  example: null
     LetterAttachments:
       type: array
       items:
@@ -1898,7 +1898,7 @@ components:
             type:
             - string
             - "null"
-            example: 
+            example: null
           originalFilename:
             type:
             - string
@@ -2131,13 +2131,13 @@ components:
           - string
           - "null"
           format: date-time
-          example: 
+          example: null
         updated_at:
           type:
           - string
           - "null"
           format: date-time
-          example: 
+          example: null
         pivot:
           type: object
           description: The role of the contact in this letter
