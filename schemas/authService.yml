@@ -431,9 +431,8 @@ components:
       - password
       properties:
         email:
-          type: string
+          "$ref": "#/components/schemas/Email"
           description: The email that the invitation was sent to
-          example: user@example.com
         password:
           type: string
           minLength: 8
@@ -620,8 +619,7 @@ components:
             type: string
             example: main
           value:
-            type: string
-            example: user@example.com
+            "$ref": "#/components/schemas/Email"
           main:
             type: boolean
             example: true
