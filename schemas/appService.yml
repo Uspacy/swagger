@@ -21,6 +21,23 @@ paths:
       description: Get applications list.
       tags:
       - appService
+      parameters:
+      - name: Accept-Language
+        in: header
+        description: Language of the app names and descriptions. Send exactly one of
+          the listed codes. Any other value, for example `en` or `uk-UA,uk;q=0.9`,
+          returns 403.
+        required: false
+        schema:
+          type: string
+          enum:
+          - en-US
+          - uk
+          - pt-BR
+          - pl
+          - es-ES
+          - de
+          default: uk
       responses:
         '200':
           description: OK
@@ -29,8 +46,8 @@ paths:
               schema:
                 allOf:
                 - "$ref": "#/components/schemas/App"
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/AppsForbidden"
       security:
       - bearerAuth: []
 components:
@@ -40,8 +57,26 @@ components:
       scheme: bearer
       bearerFormat: JWT
   responses:
-    UnauthorizedError:
-      description: Access token is missing or invalid
+    AppsForbidden:
+      description: The access token is missing or invalid, or the language in `Accept-Language`
+        is not supported
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      type: string
+                    example:
+                    - Language not supported
+              status:
+                type: boolean
+                example: true
   schemas:
     App:
       type: array
