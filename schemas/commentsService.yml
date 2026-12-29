@@ -3,12 +3,51 @@
 
 openapi: 3.0.0
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
-    errorMessage:
+    ErrorDto:
       type: object
       properties:
+        errors:
+          type: object
+          properties:
+            text:
+              type: array
+              items:
+                type: string
+              example:
+                - Error message
+        status:
+          type: boolean
+          example: true
+    ValidationErrorDto:
+      type: object
+      properties:
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            entityType:
+              - The entity type field is required.
+        status:
+          type: boolean
+          example: true
+    SuccessDto:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
         message:
           type: string
+          example: success
     Data:
       type: object
       properties:
@@ -39,16 +78,10 @@ components:
         - path/to/image.jpg
         - path/to/image.png
     EntityTypes:
-      oneOf:
-        - type: string
-          enum:
-            - comment
-            - post
-            - task
-        - type: string
-          pattern: '^[a-zA-Z0-9_\-]+$'
+      type: string
+      pattern: '^[a-z][a-z0-9_]*$'
       description: |
-        Entity type name. You can use one of the predefined values (comment, post, task) or provide any custom string value matching the pattern.
+        Entity type name: `post`, `task`, `lead`, `deal`, `contact`, `company` or the table name of a custom CRM entity. For a reply it is `comment`, and the entity id is the id of the parent comment.
     CommentServiceDto:
       type: object
       properties:
@@ -68,47 +101,205 @@ components:
           type: string
           example: Message comment
         authorId:
-          type: string
+          type: integer
           example: 1
         date:
           $ref: "#/components/schemas/Date"
+        pinned:
+          type: integer
+          format: int64
+          nullable: true
+          example: null
+          description: When the comment was pinned, timestamp in seconds. Null if it is not pinned.
         mentioned:
-          $ref: "#/components/schemas/MentionedDto"
+          type: object
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/MentionedDto"
+          description: The value sent in this request, or an empty array if it was not sent. Always null in the answers to `GET`.
         notify:
-          $ref: "#/components/schemas/NotifyDto"
+          type: object
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/NotifyDto"
+          description: The value sent in this request, or an empty array if it was not sent. Always null in the answers to `GET`.
+    CommentWithFilesDto:
+      allOf:
+        - $ref: "#/components/schemas/CommentServiceDto"
+        - type: object
+          properties:
+            files:
+              type: array
+              items:
+                $ref: "#/components/schemas/CommentFileDto"
+              description: Files attached to the comment. Absent if there are none.
+    CommentWithParentDto:
+      allOf:
+        - $ref: "#/components/schemas/CommentWithFilesDto"
+        - type: object
+          properties:
+            parent:
+              allOf:
+                - $ref: "#/components/schemas/CommentServiceDto"
+              description: The parent comment. Present only for a reply.
+    CommentFileDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 15
+        entityType:
+          type: string
+          example: comment
+        entityId:
+          type: string
+          example: "45"
+          description: Comment id
+        uploadId:
+          type: string
+          format: uuid
+          example: 369c4620-adee-4526-a0d8-a1db20bcf5b2
+        creatorId:
+          type: integer
+          example: 7
+        originalFilename:
+          type: string
+          example: sample.jpg
+        lastModified:
+          type: integer
+          format: int64
+          example: 1664629542
+          description: timestamp in seconds
+        size:
+          type: integer
+          format: int64
+          example: 123456
+          description: Size in bytes
+        url:
+          type: string
+          example: https://domain.uspacy.ua/files/v1/f/example
+        downloadUrl:
+          type: string
+          example: /files/v1/files/15/url
+        width:
+          type: integer
+          nullable: true
+          example: 640
+          description: Width of an image or a video in pixels
+        height:
+          type: integer
+          nullable: true
+          example: 480
+          description: Height of an image or a video in pixels
     CommentExtrasServiceDto:
       type: object
       properties:
-        reactions:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReactionServiceDto"
         nextId:
           type: integer
           format: int64
+          nullable: true
           example: 3
-          description: If NULL, this is the last comment if the (sub)thread
+          description: If NULL, this is the last comment of the (sub)thread
         prevId:
           type: integer
           format: int64
+          nullable: true
           example: 1
-          description: If NULL, this is the first comment if the (sub)thread
-    ReactionServiceDto:
+          description: If NULL, this is the first comment of the (sub)thread
+    CommentReadDto:
       type: object
       properties:
-        reaction:
+        read:
+          type: boolean
+          example: true
+          description: Whether at least one user has read the comment
+        readBy:
+          type: array
+          items:
+            type: integer
+          example: [32]
+          description: Ids of the users who have read the comment
+        readers:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: integer
+                example: 32
+              readAt:
+                type: integer
+                format: int64
+                nullable: true
+                example: 1654180200
+                description: When the user first read the comment, timestamp in seconds. Null if the time is not known.
+        selected:
+          type: boolean
+          example: true
+          description: Present and true only for the comment whose id is sent in `id`
+    CommentReplyItemDto:
+      allOf:
+        - $ref: "#/components/schemas/CommentWithFilesDto"
+        - $ref: "#/components/schemas/CommentExtrasServiceDto"
+        - $ref: "#/components/schemas/CommentReadDto"
+    CommentListItemDto:
+      allOf:
+        - $ref: "#/components/schemas/CommentReplyItemDto"
+        - type: object
+          properties:
+            subComments:
+              type: object
+              description: Replies to the comment. Absent if there are none.
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/CommentReplyItemDto"
+                meta:
+                  $ref: "#/components/schemas/PageMetaDto"
+    PageMetaDto:
+      type: object
+      properties:
+        currentPage:
           type: integer
-          format: int64
-          example: 128513
-          description: Represents the UNICODE symbol such as 0x0001F601
-        amount:
-          type: integer
-          format: int32
-          example: 53
-        entityId:
-          type: integer
-          format: int64
           example: 1
+        from:
+          type: integer
+          nullable: true
+          example: 1
+        lastPage:
+          type: integer
+          example: 1
+        perPage:
+          type: integer
+          example: 20
+        to:
+          type: integer
+          nullable: true
+          example: 2
+        total:
+          type: integer
+          example: 2
+    CommentListTotalsDto:
+      type: object
+      properties:
+        total:
+          type: integer
+          example: 5
+          description: Number of comments of the entity, replies included
+        parentTotal:
+          type: integer
+          example: 2
+          description: Number of top-level comments. The pages are counted by it. Absent if there are no comments and in a search by `q`.
+        numberOfUnread:
+          type: integer
+          example: 1
+          description: Number of comments and replies nobody has read
+    CommentListMetaDto:
+      allOf:
+        - $ref: "#/components/schemas/PageMetaDto"
+        - $ref: "#/components/schemas/CommentListTotalsDto"
     CreateCommentServiceDto:
       type: object
       properties:
@@ -123,20 +314,24 @@ components:
         message:
           type: string
           example: Message post
-        authorId:
-          type: integer
-          example: 1
+          description: Comment text, up to 65535 bytes. It can contain HTML.
         date:
           type: integer
           example: 1627862400
+          description: timestamp in seconds. The current time by default.
         upload_id:
           type: string
+          format: uuid
+          nullable: true
           example: null
+          description: "`uploadId` of the files uploaded with `POST /files/v1/files` with the entity type `comment` and without an entity id"
         file_ids:
           type: array
+          nullable: true
           items:
             type: integer
           example: []
+          description: Ids of files uploaded with the entity type `comment`. Files that are not found are skipped. Ignored if `upload_id` is sent.
         mentioned:
           $ref: "#/components/schemas/MentionedDto"
         notify:
@@ -170,12 +365,15 @@ components:
               type: string
               example: "Entity title"
               description: "Parent entity title"
+          required:
+            - title
         service:
           type: string
           description: "Service name (e.g., 'news_feed', 'crm')"
           example: "news_feed"
         table_name:
           type: string
+          nullable: true
           description: "Table name for CRM entities (e.g., 'leads', 'deals')"
           example: "leads"
       required:
@@ -188,6 +386,17 @@ components:
         message:
           type: string
           example: Message post
+          description: Comment text, up to 65535 bytes. It can contain HTML.
+        mentioned:
+          $ref: "#/components/schemas/MentionedDto"
+        notify:
+          $ref: "#/components/schemas/NotifyDto"
+        rootParent:
+          $ref: "#/components/schemas/RootParentDto"
+        root_parent:
+          $ref: "#/components/schemas/RootParentDto"
+      required:
+        - message
     MentionedDto:
       type: object
       properties:
@@ -226,30 +435,45 @@ components:
           example: []
   responses:
     UnauthorizedError:
-      description: Unauthorized
+      description: The access token is missing, invalid, expired or revoked
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/errorMessage"
+            oneOf:
+              - title: The access token is missing, invalid or expired
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Unauthorized
+              - title: The access token is revoked, or a refresh token is sent instead of it
+                allOf:
+                  - $ref: "#/components/schemas/ErrorDto"
+    Forbidden:
+      description: The user has no access
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorDto"
     ValidationError:
       description: Validation error
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/errorMessage"
+            $ref: "#/components/schemas/ValidationErrorDto"
     NotFound:
       description: Resource not found
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/errorMessage"
+            $ref: "#/components/schemas/ErrorDto"
 
   parameters:
     entityIds:
       in: query
-      name: entityIds
+      name: entityIds[]
       description: >
-        Use this parameter instead of `entityId` to list files for multiple entities at once. The response differs in this case.
+        Use this parameter instead of `entityId` to list comments for multiple entities at once. The response differs in this case.
       schema:
         type: array
         items:
@@ -260,16 +484,10 @@ components:
       in: query
       name: entityType
       schema:
-        type: string
-        description: |
-          Entity type name. You can use one of the predefined values or provide any custom string value.
-        example: customType
-        x-enum-varnames:
-          - post
-          - comment
-          - task
-        pattern: '^[a-zA-Z0-9_\-]+$'
+        $ref: "#/components/schemas/EntityTypes"
+      required: true
       description: Entity type name
+      example: post
     entityId:
       in: query
       name: entityId
@@ -282,13 +500,13 @@ components:
       name: childList
       in: query
       description: >
-        Use this to define the number of child comments to retrieve.
-        Retrieve all if missing or retrieve the rest if `lastId` is present.
+        Number of replies to return for each top-level comment, or for the parent comment
+        if the entity type is `comment`.
       required: false
       schema:
         type: integer
         format: int32
-        default: 2
+        default: 3
       example: 2
     nextId:
       name: nextId
@@ -314,7 +532,7 @@ components:
 
 
         This means: to get the previous 3 comments of the entity `post-123` along with the possible
-        child comments (no more then 2 child comments per parent) relating to the `comment-22`
+        child comments (no more than 2 child comments per parent) relating to the `comment-22`
       required: false
       schema:
         type: integer
@@ -323,8 +541,9 @@ components:
       name: lastId
       in: query
       description: >
-        This parameter used to point the bottom child comment on the previous page. For example: to get the
-        next page if the child comments in the sample below, `lastId` must be 27, `entityType` must be "comment"
+        This parameter used to point the bottom child comment on the previous page. It works only if
+        `entityType` is "comment". For example: to get the
+        next page of the child comments in the sample below, `lastId` must be 27, `entityType` must be "comment"
         and `entityId` must be 25.
 
           * comment-23
@@ -343,11 +562,11 @@ components:
 
 
           ```
-          ?entityType=post&entityId=123&childList=2&entityType=comment&entityId=25&lastId=27
+          ?entityType=comment&entityId=25&childList=2&lastId=27
           ```
 
 
-          This means: to get the next 2 child comments of parent `comment-25` of the entity `post-123` relating to the `child-comment-27`
+          This means: to get the next 2 child comments of parent `comment-25` relating to the `child-comment-27`
       required: false
       schema:
         type: integer
@@ -355,15 +574,15 @@ components:
     list:
       name: list
       in: query
-      description: how many items should be per page
+      description: Number of the newest top-level comments to retrieve. Use with `nextId` for pagination.
       required: false
       schema:
-        type: number
-        default: 20
-      example: 10
+        type: integer
+        default: 5
+      example: 3
 info:
   title: Comments service
-  description: "API for managing comments on various entities such as posts, tasks, and other content types. Supports threaded comments, mentions, reactions, and notifications."
+  description: "API for managing comments on various entities such as posts, tasks, and other content types. Supports threaded comments, mentions, and notifications."
   version: 1.0.0
 tags:
   - name: comments
@@ -385,35 +604,30 @@ paths:
       operationId: CommentsController_getComments
       summary: Get comments list
       description: >
-        Retrieves a paginated list of comments related to a specific entity (post, task, or custom entity type).
-        Supports nested/threaded comments where child comments can be retrieved separately.
-        The `nextId` and `prevId` fields in the response help with pagination - comments are paginated
-        starting from the last page in ascending order.
+        Retrieves the newest comments of a specific entity (post, task, CRM record).
+        Top-level comments are sorted by id in ascending order, and each of them is followed by its first replies.
+        A reply has the `comment` entity type and the id of its parent comment in `entityId`;
+        the rest of the replies can be retrieved separately. To get the previous page, send the id of the first
+        top-level comment as `nextId`. The user must have access to the entity.
       parameters:
         - name: entity_type
           in: query
+          required: true
           description: >
             Entity type name (e.g., 'post', 'task', or custom type).
             If set to 'comment', the request retrieves child comments where `entityId` represents the parent comment ID.
             Use along with `childList` and `lastId` to paginate child comments.
           schema:
-            $ref: "#/components/parameters/entityType/schema"
+            $ref: "#/components/schemas/EntityTypes"
           example: post
         - $ref: "#/components/parameters/entityId"
-        - name: list
-          in: query
-          description: >
-            Number of top-level comments to retrieve per page.
-            If omitted, retrieves all comments. Use with `nextId` for pagination.
-          schema:
-            $ref: "#/components/parameters/list/schema"
-          example: 3
+        - $ref: "#/components/parameters/list"
         - $ref: "#/components/parameters/childList"
         - $ref: "#/components/parameters/nextId"
         - $ref: "#/components/parameters/lastId"
       responses:
         "200":
-          description: List of comments with pagination info and reactions
+          description: List of comments
           content:
             application/json:
               schema:
@@ -423,7 +637,7 @@ paths:
                     type: array
                     items:
                       allOf:
-                        - $ref: "#/components/schemas/CommentServiceDto"
+                        - $ref: "#/components/schemas/CommentWithFilesDto"
                         - $ref: "#/components/schemas/CommentExtrasServiceDto"
               example:
                 data:
@@ -431,16 +645,30 @@ paths:
                     entityType: post
                     entityId: 123
                     message: "This is a great post!"
-                    authorId: "7"
+                    authorId: 7
                     date: 1654180120
-                    reactions:
-                      - reaction: 128077
-                        amount: 5
-                        entityId: 45
-                    nextId: 46
+                    pinned: null
+                    mentioned: null
+                    notify: null
+                    nextId: 47
                     prevId: 44
+                  - id: 46
+                    entityType: comment
+                    entityId: 45
+                    message: "I agree"
+                    authorId: 12
+                    date: 1654180180
+                    pinned: null
+                    mentioned: null
+                    notify: null
+                    nextId: null
+                    prevId: null
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       tags:
         - comments
       security:
@@ -452,6 +680,9 @@ paths:
         Creates a new comment on an entity. Supports mentions of users, groups, and departments,
         as well as file attachments. Optionally, you can specify notification recipients and
         provide parent entity information for enhanced notification context.
+        The current user becomes the author and must have access to the entity.
+        To reply to a comment, send the `comment` entity type and the id of the comment.
+        A reply to a reply returns 422.
       requestBody:
         required: true
         description: Comment data including the target entity, message content, and optional mentions
@@ -463,7 +694,6 @@ paths:
               entityType: post
               entityId: 123
               message: "Great work on this! @John please review."
-              authorId: 7
               date: 1654180120
               mentioned:
                 users: [32, 85]
@@ -474,14 +704,24 @@ paths:
                 groups: []
                 departments: []
       responses:
-        "201":
-          description: Comment created successfully
+        "200":
+          description: Comment with files created successfully. Returned if `upload_id` or `file_ids` is sent.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CommentServiceDto"
+                $ref: "#/components/schemas/CommentWithParentDto"
+        "201":
+          description: Comment without files created successfully. The answer has no `pinned` and `files` fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentWithParentDto"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No files were found by `upload_id`. The comment is not created.
         "422":
           $ref: "#/components/responses/ValidationError"
       tags:
@@ -496,28 +736,26 @@ paths:
       description: >
         Retrieves comments for multiple entities at once. The response is grouped by entity ID,
         making it efficient for batch operations like loading comments for a list of posts.
-        Supports the same pagination options as the single-entity endpoint.
+        Entities without comments and entities the user has no access to are left out.
       parameters:
         - name: entity_type
           in: query
+          required: true
           description: >
             Entity type name (e.g., 'post', 'task', or custom type).
-            If set to 'comment', retrieves child comments where each entityId represents a parent comment ID.
+            'comment' is not accepted here, use `entityId` to retrieve child comments.
           schema:
-            $ref: "#/components/parameters/entityType/schema"
+            $ref: "#/components/schemas/EntityTypes"
           example: post
         - $ref: "#/components/parameters/entityIds"
         - name: list
           in: query
-          description: >
-            Number of top-level comments to retrieve per entity.
-            If omitted, retrieves all comments for each entity.
+          description: Number of the newest top-level comments to retrieve per entity.
           schema:
             $ref: "#/components/parameters/list/schema"
           example: 3
         - $ref: "#/components/parameters/childList"
         - $ref: "#/components/parameters/nextId"
-        - $ref: "#/components/parameters/lastId"
       responses:
         "200":
           description: Comments grouped by entity ID
@@ -528,13 +766,13 @@ paths:
                 properties:
                   data:
                     type: object
-                    properties:
-                      entityId:
-                        type: array
-                        items:
-                          allOf:
-                            - $ref: "#/components/schemas/CommentServiceDto"
-                            - $ref: "#/components/schemas/CommentExtrasServiceDto"
+                    description: The keys are entity ids. An empty array if there are no comments to return.
+                    additionalProperties:
+                      type: array
+                      items:
+                        allOf:
+                          - $ref: "#/components/schemas/CommentWithFilesDto"
+                          - $ref: "#/components/schemas/CommentExtrasServiceDto"
               example:
                 data:
                   "123":
@@ -542,17 +780,31 @@ paths:
                       entityType: post
                       entityId: 123
                       message: "First comment on post 123"
-                      authorId: "7"
+                      authorId: 7
                       date: 1654180120
+                      pinned: null
+                      mentioned: null
+                      notify: null
+                      nextId: null
+                      prevId: null
                   "456":
                     - id: 67
                       entityType: post
                       entityId: 456
                       message: "Comment on post 456"
-                      authorId: "12"
+                      authorId: 12
                       date: 1654180220
+                      pinned: null
+                      mentioned: null
+                      notify: null
+                      nextId: null
+                      prevId: null
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       tags:
         - comments
       security:
@@ -562,7 +814,7 @@ paths:
     get:
       operationId: CommentsController_getComment
       summary: Get a single comment
-      description: Retrieves a single comment by its unique identifier.
+      description: Retrieves a single comment by its unique identifier. Available only to the comment author.
       parameters:
         - in: path
           name: commentId
@@ -581,6 +833,8 @@ paths:
                 $ref: "#/components/schemas/CommentServiceDto"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
       tags:
@@ -591,8 +845,8 @@ paths:
       operationId: CommentsController_updateComment
       summary: Update a comment
       description: >
-        Updates the message content of an existing comment. Only the comment author
-        or users with appropriate permissions can update a comment.
+        Updates the message content of an existing comment. Only the comment author who has access
+        to the entity can update a comment. The attached files do not change.
       parameters:
         - in: path
           name: commentId
@@ -617,9 +871,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CommentServiceDto"
+                $ref: "#/components/schemas/CommentWithParentDto"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       tags:
         - comments
       security:
@@ -629,7 +889,7 @@ paths:
       summary: Delete a comment
       description: >
         Permanently removes a comment by its ID. This also removes all child comments (replies)
-        associated with this comment. Only the comment author or users with appropriate permissions can delete a comment.
+        associated with this comment. Only the comment author can delete a comment.
       parameters:
         - in: path
           name: commentId
@@ -644,6 +904,10 @@ paths:
           description: Comment deleted successfully
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - comments
       security:
@@ -653,7 +917,9 @@ paths:
     patch:
       operationId: CommentsController_pinComment
       summary: Pin or unpin a comment
-      description: Pins or unpins a comment. Pinned comments are surfaced at the top of the thread.
+      description: >
+        Pins or unpins a comment. Available to every user who has access to the entity.
+        To get the pinned comments, use `GET /comments/v1/list_comments` with `pinned=true`.
       parameters:
         - in: path
           name: commentId
@@ -683,9 +949,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CommentServiceDto"
+                $ref: "#/components/schemas/CommentWithParentDto"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationError"
       tags:
@@ -697,7 +967,9 @@ paths:
     post:
       operationId: CommentsController_readComments
       summary: Mark comments as read
-      description: Marks the given comments as read for the current user.
+      description: >
+        Marks the given comments as read for the current user. Comments that do not exist or belong to an entity
+        the user has no access to are skipped. The time of the first reading does not change.
       requestBody:
         required: true
         content:
@@ -717,8 +989,14 @@ paths:
       responses:
         "200":
           description: Comments marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessDto"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/ValidationError"
       tags:
@@ -731,9 +1009,8 @@ paths:
       operationId: CommentsController_deleteCommentsByEntity
       summary: Delete all comments for an entity
       description: >
-        Removes all comments associated with a specific entity. This is typically used
-        for cleanup when the parent entity (e.g., a post or task) is deleted.
-        This operation is often triggered internally to maintain data consistency.
+        Removes all comments associated with a specific entity, with their replies.
+        Only available to portal admins. Returns 404 if the entity has no comments.
       parameters:
         - $ref: "#/components/parameters/entityType"
         - $ref: "#/components/parameters/entityId"
@@ -742,6 +1019,12 @@ paths:
           description: All comments for the entity deleted successfully
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       tags:
         - comments
       security:
@@ -750,57 +1033,145 @@ paths:
   /comments/v1/list_comments:
     get:
       operationId: CommentsController_listComments
-      summary: Get flat comments list
+      summary: Get comments with replies and read marks
       description: >
-        Returns a flat (non-threaded) list of comments matching the given filters.
-        Accepts the same query parameters as the main comments list and additionally
-        supports filtering by `pinned` state and free-text search via `q`.
+        Returns pages of top-level comments with their replies in `subComments` and the users who have read each
+        comment. Send `entityId` for one entity or `entityIds[]` for several; if both are sent, `entityIds[]` is
+        ignored. Additionally supports filtering by `pinned` state and text search via `q`.
+
+
+        If the entity type is `comment`, returns the replies to the comment `entityId` in one list without `meta` and `read`;
+        use `childList` and `lastId` to get them in parts.
       parameters:
         - name: entity_type
           in: query
+          required: true
+          description: Entity type name. 'comment' works only with `entityId`.
           schema:
-            $ref: "#/components/parameters/entityType/schema"
+            $ref: "#/components/schemas/EntityTypes"
           example: post
-        - $ref: "#/components/parameters/entityId"
-        - $ref: "#/components/parameters/entityIds"
+        - name: entityId
+          in: query
+          description: Entity ID. Required if `entityIds[]` is not sent.
+          schema:
+            type: integer
+            format: int64
+        - name: entityIds[]
+          in: query
+          description: >
+            Entity IDs. The answer is grouped by entity. Entities without comments and entities the user has
+            no access to are left out.
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
         - name: list
           in: query
+          description: Number of top-level comments per page
           schema:
-            $ref: "#/components/parameters/list/schema"
+            type: integer
+            default: 20
           example: 20
+        - name: page
+          in: query
+          description: Page of top-level comments. Use it with `entityId`.
+          schema:
+            type: integer
+            default: 1
+        - $ref: "#/components/parameters/childList"
+        - name: childPage
+          in: query
+          description: Page of replies for every returned comment
+          schema:
+            type: integer
+            default: 1
+        - name: id
+          in: query
+          description: >
+            Id of a comment or a reply of the entity. Returns the page that contains it, whatever `page` is,
+            and marks it with `selected`.
+          schema:
+            type: integer
+            format: int64
+        - name: nextId
+          in: query
+          description: Return only top-level comments with a lower id
+          schema:
+            type: integer
+            format: int64
+        - name: lastId
+          in: query
+          description: Return only replies with a higher id. Works only if the entity type is `comment`.
+          schema:
+            type: integer
+            format: int64
         - name: pinned
           in: query
-          description: Filter by pinned state
+          description: >
+            If true, returns all pinned comments and replies in the order they were pinned, without `meta`,
+            `subComments` and read marks. False has no effect.
           schema:
             type: boolean
         - name: q
           in: query
-          description: Free-text search within the comment message
+          description: >
+            Free-text search within the comment message. Returns the matching top-level comments and their
+            matching replies in one list, with `read` but without `subComments`, `readBy` and `readers`.
           schema:
             type: string
-        - name: sort_by
+        - name: sort_by[id]
           in: query
-          description: Sorting options
+          description: Order of comments and replies by id. The default is `asc` for `entityId` and `desc` for `entityIds[]`.
           schema:
-            type: array
-            items:
-              type: string
+            type: string
+            enum:
+              - asc
+              - desc
       responses:
         "200":
-          description: Flat list of comments
+          description: Comments of the entity, or comments grouped by entity ID if `entityIds[]` is sent
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      allOf:
-                        - $ref: "#/components/schemas/CommentServiceDto"
-                        - $ref: "#/components/schemas/CommentExtrasServiceDto"
+                oneOf:
+                  - title: One entity
+                    type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/CommentListItemDto"
+                      meta:
+                        $ref: "#/components/schemas/CommentListMetaDto"
+                  - title: Several entities
+                    type: object
+                    properties:
+                      data:
+                        type: object
+                        description: >
+                          The keys are entity ids. An empty array if there are no comments to return.
+                          With `pinned=true` each value is an array of comments.
+                        additionalProperties:
+                          allOf:
+                            - type: object
+                              properties:
+                                data:
+                                  type: array
+                                  items:
+                                    $ref: "#/components/schemas/CommentListItemDto"
+                                nextPageUrl:
+                                  type: string
+                                  nullable: true
+                                  example: null
+                                  description: Null on the last page
+                            - $ref: "#/components/schemas/CommentListMetaDto"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       tags:
         - comments
       security:
