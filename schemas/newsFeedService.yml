@@ -23,20 +23,40 @@ paths:
       tags:
         - newsfeed
       summary: Get posts list
-      description: Get posts list
+      description: >
+        Returns the posts the current user can see: their own posts, posts for the whole company, posts addressed
+        to them or to their departments, and posts of their groups. The most recently changed posts come first.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/list"
         - in: query
           name: q
+          description: Text to search for in the title and the message
           schema:
             type: string
           example: said
         - in: query
           name: group_id
+          description: Return only the posts of this group. Required for external users.
           schema:
             type: integer
           example: 1
+        - in: query
+          name: sort_by
+          description: "`date` sorts the posts by the publication date"
+          schema:
+            type: string
+            enum:
+              - date
+        - in: query
+          name: sort
+          description: Sort direction. Works only with `sort_by=date`.
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
       responses:
         "200":
           description: OK
@@ -49,8 +69,14 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Post"
+                  links:
+                    $ref: "#/components/schemas/PageLinks"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       security:
         - bearerAuth: []
     post:
@@ -60,7 +86,7 @@ paths:
       description: |
         Create post
 
-        Use one of `fileIds` or `upload_id` to bind earlier uploaded files to the post that is going to be created.
+        Use one of `file_ids` or `upload_id` to bind earlier uploaded files to the post that is going to be created.
       requestBody:
         required: true
         content:
@@ -69,15 +95,31 @@ paths:
               $ref: "#/components/schemas/CreatePost"
       responses:
         "200":
-          description: OK
+          description: Post with files created. Returned if `file_ids` or `upload_id` is sent.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Post"
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Post"
+        "201":
+          description: Post without files created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Post"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No files were found by `file_ids` or `upload_id`. The post is not created.
+        "422":
+          $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
   /newsfeed/v1/posts/{postId}:
@@ -87,16 +129,21 @@ paths:
       tags:
         - newsfeed
       summary: Get a single post
-      description: Retrieves a single post by its ID.
+      description: Retrieves a single post by its ID. The post must be visible to the current user.
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Post"
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Post"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/PostForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
       security:
@@ -105,7 +152,8 @@ paths:
       tags:
         - newsfeed
       summary: Update post
-      description: Update post. Available only for author.
+      description: >
+        Update post. Available only for author. Fields that are omitted, null or empty do not change.
       requestBody:
         required: true
         content:
@@ -118,18 +166,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Post"
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Post"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
     delete:
       tags:
         - newsfeed
       summary: Delete post
-      description: Delete post. Available only for author or users with admin permissions.
+      description: Delete post with its comments and files. Available only for author or users with admin permissions.
       responses:
         "204":
           description: No content
@@ -137,6 +192,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       security:
         - bearerAuth: []
 # newsfeed end
@@ -151,6 +208,7 @@ components:
       schema:
         type: integer
         minimum: 1
+        default: 1
     list:
       name: list
       in: query
@@ -159,6 +217,7 @@ components:
       schema:
         type: integer
         minimum: 1
+        default: 20
     postId:
       name: postId
       in: path
@@ -168,17 +227,151 @@ components:
         type: integer
   responses:
     UnauthorizedError:
-      description: Unauthorized
+      description: The access token is missing, invalid, expired or revoked
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - title: The access token is missing, invalid or expired
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Unauthorized.
+              - title: The access token is revoked, or a refresh token is sent instead of it
+                allOf:
+                  - $ref: "#/components/schemas/Error"
     Forbidden:
-      description: Forbidden
+      description: The user has no access
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    PostForbidden:
+      description: >
+        The post is not visible to the user.
+        Send the header `Accept: application/json` to get the answer in JSON.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - title: The post is not visible to the user
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: This action is unauthorized.
+              - title: The user is blocked
+                allOf:
+                  - $ref: "#/components/schemas/Error"
     NotFound:
       description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                example:
+                  title:
+                    - The title field is required.
+              status:
+                type: boolean
+                example: true
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    Error:
+      type: object
+      properties:
+        errors:
+          type: object
+          properties:
+            text:
+              type: array
+              items:
+                type: string
+              example:
+                - Error message
+        status:
+          type: boolean
+          example: true
+    PageLinks:
+      type: object
+      properties:
+        first:
+          type: string
+          example: https://domain.uspacy.ua/newsfeed/v1/posts?page=1
+        last:
+          type: string
+          example: https://domain.uspacy.ua/newsfeed/v1/posts?page=2
+        prev:
+          type: string
+          nullable: true
+          example: null
+        next:
+          type: string
+          nullable: true
+          example: https://domain.uspacy.ua/newsfeed/v1/posts?page=2
+    Meta:
+      type: object
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        from:
+          type: integer
+          nullable: true
+          example: 1
+        last_page:
+          type: integer
+          example: 2
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              url:
+                type: string
+                nullable: true
+                example: https://domain.uspacy.ua/newsfeed/v1/posts?page=1
+              label:
+                type: string
+                example: "1"
+              page:
+                type: integer
+                nullable: true
+                example: 1
+              active:
+                type: boolean
+                example: true
+        path:
+          type: string
+          example: https://domain.uspacy.ua/newsfeed/v1/posts
+        per_page:
+          type: integer
+          example: 20
+        to:
+          type: integer
+          nullable: true
+          example: 20
+        total:
+          type: integer
+          example: 35
     AuthorMood:
       type: string
       enum:
@@ -200,8 +393,8 @@ components:
           type: string
         message:
           type: string
-          nullable: true
-        author_id:
+          description: Text of the post, usually HTML. An empty string if there is no text.
+        authorId:
           type: integer
         author_mood:
           allOf:
@@ -209,13 +402,238 @@ components:
           nullable: true
         date:
           type: integer
+          description: Publication date as a Unix timestamp
         group_id:
           type: integer
           nullable: true
-        created_at:
+        last_activity_at:
+          type: string
+          example: "2026-12-01 05:54:31"
+          description: Date and time of the last change of the post, UTC
+        recipients:
+          allOf:
+            - $ref: "#/components/schemas/Recipients"
+          description: In the list, absent if the post has no recipients. In the other answers all four lists are always present.
+        comments:
+          allOf:
+            - $ref: "#/components/schemas/PostComments"
+          description: >
+            The newest 20 comments, newest first, with the newest 3 replies to each. Absent if there are no comments,
+            and in the answer to the creation. To get the rest, use `GET /comments/v1/list_comments`.
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostFile"
+          description: Files attached to the post. Absent if there are none.
+    Recipients:
+      type: object
+      description: >
+        Who can see the post, besides its author. If at least one list is not empty, the post is visible only to the
+        included users and departments, except the excluded ones.
+      required:
+        - include
+        - exclude
+      properties:
+        include:
+          $ref: "#/components/schemas/RecipientIds"
+        exclude:
+          $ref: "#/components/schemas/RecipientIds"
+    RecipientIds:
+      type: object
+      required:
+        - usersIds
+        - departmentsIds
+      properties:
+        usersIds:
+          type: array
+          items:
+            type: integer
+          example: [3, 5]
+        departmentsIds:
+          type: array
+          items:
+            type: integer
+          example: []
+    PostComments:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostComment"
+        currentPage:
           type: integer
-        updated_at:
+          example: 1
+        from:
           type: integer
+          example: 1
+        lastPage:
+          type: integer
+          example: 1
+        nextPageUrl:
+          type: string
+          nullable: true
+          example: null
+          description: Null on the last page
+        perPage:
+          type: integer
+          example: 20
+        to:
+          type: integer
+          example: 1
+        total:
+          type: integer
+          example: 2
+          description: Number of comments, replies included
+        parentTotal:
+          type: integer
+          example: 1
+          description: Number of comments, not counting replies
+        numberOfUnread:
+          type: integer
+          example: 0
+          description: Number of comments and replies nobody has read
+    PostComment:
+      allOf:
+        - $ref: "#/components/schemas/PostCommentReply"
+        - type: object
+          properties:
+            subComments:
+              type: object
+              description: Replies to the comment. Absent if there are none.
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/PostCommentReply"
+                meta:
+                  type: object
+                  properties:
+                    currentPage:
+                      type: integer
+                      example: 1
+                    from:
+                      type: integer
+                      example: 1
+                    lastPage:
+                      type: integer
+                      example: 1
+                    perPage:
+                      type: integer
+                      example: 3
+                    to:
+                      type: integer
+                      example: 1
+                    total:
+                      type: integer
+                      example: 1
+    PostCommentReply:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 45
+        entityType:
+          type: string
+          example: post
+          description: "`post` for a comment, `comment` for a reply"
+        entityId:
+          type: integer
+          example: 123
+          description: Id of the post, or of the parent comment for a reply
+        message:
+          type: string
+          example: This is a great post!
+        authorId:
+          type: integer
+          example: 7
+        date:
+          type: integer
+          example: 1654180120
+          description: Unix timestamp
+        pinned:
+          type: integer
+          nullable: true
+          example: null
+          description: When the comment was pinned, as a Unix timestamp. Null if it is not pinned.
+        nextId:
+          type: integer
+          nullable: true
+          example: null
+        prevId:
+          type: integer
+          nullable: true
+          example: 44
+        read:
+          type: boolean
+          example: true
+          description: Whether at least one user has read the comment
+        readBy:
+          type: array
+          items:
+            type: integer
+          example: [32]
+          description: Ids of the users who have read the comment
+        readers:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: integer
+                example: 32
+              readAt:
+                type: integer
+                nullable: true
+                example: 1654180200
+                description: When the user first read the comment, as a Unix timestamp. Null if the time is not known.
+    PostFile:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 15
+        entityType:
+          type: string
+          example: post
+        entityId:
+          type: string
+          example: "123"
+          description: Post id
+        uploadId:
+          type: string
+          format: uuid
+          example: 369c4620-adee-4526-a0d8-a1db20bcf5b2
+        creatorId:
+          type: integer
+          example: 7
+        originalFilename:
+          type: string
+          example: sample.jpg
+        lastModified:
+          type: integer
+          example: 1664629542
+          description: Unix timestamp
+        size:
+          type: integer
+          example: 123456
+          description: Size in bytes
+        url:
+          type: string
+          example: https://domain.uspacy.ua/files/v1/f/example
+        downloadUrl:
+          type: string
+          example: /files/v1/files/15/url
+        width:
+          type: integer
+          nullable: true
+          example: 640
+          description: Width of an image or a video in pixels
+        height:
+          type: integer
+          nullable: true
+          example: 480
+          description: Height of an image or a video in pixels
     CreatePost:
       type: object
       required:
@@ -223,39 +641,59 @@ components:
       properties:
         title:
           type: string
+          maxLength: 1024
         message:
           type: string
+          nullable: true
         author_id:
           type: integer
           description: Used only when an administrator creates the post. The current user by default
         author_mood:
-          $ref: "#/components/schemas/AuthorMood"
+          allOf:
+            - $ref: "#/components/schemas/AuthorMood"
+          nullable: true
         date:
           type: integer
-          description: Publication date as a Unix timestamp
+          description: Publication date as a Unix timestamp. Used only when an administrator creates the post. The current time by default
         recipients:
-          type: array
-          items:
-            type: integer
+          allOf:
+            - $ref: "#/components/schemas/Recipients"
+          description: Omit it to show the post to the whole company, or to the members of the group if `group_id` is set. Send all four lists, empty ones too.
         upload_id:
           type: string
-          description: Upload session ID to attach previously uploaded files
-        fileIds:
+          format: uuid
+          description: Upload session ID to attach previously uploaded files. The files must be uploaded with the entity type `post` and without an entity id
+        file_ids:
           type: array
           items:
             type: integer
+          description: Ids of files uploaded with the entity type `post`. Ignored if `upload_id` is sent. Omit it if there are no files
         group_id:
           type: integer
+          nullable: true
         created_at:
           type: integer
+          nullable: true
+          description: Creation date as a Unix timestamp
     UpdatePost:
       type: object
       properties:
         title:
           type: string
+          nullable: true
+          maxLength: 1024
         message:
           type: string
+          nullable: true
         author_mood:
-          $ref: "#/components/schemas/AuthorMood"
+          type: string
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AuthorMood"
         group_id:
           type: integer
+          nullable: true
+        recipients:
+          allOf:
+            - $ref: "#/components/schemas/Recipients"
+          description: Replaces the current recipients. Send all four lists, empty ones too. If all of them are empty, the post is no longer limited to recipients.

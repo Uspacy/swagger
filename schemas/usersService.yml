@@ -24,12 +24,157 @@ paths:
   "/company/v1/users":
     get:
       summary: Get users list
-      description: Get users list
+      description: |
+        Returns registered users. Portal admins also get users who have not accepted the invitation yet. External users are left out unless you send `external_user=true` or `list=all`.
+
+        When you send several of `firstName`, `lastName`, `patronymic`, `position`, `email` and `country`, a user who matches any of them is returned. They are ignored when `q` or `filters` is sent.
+
+        With `list=all` the answer is a plain array of users, without `data`, `links` and `meta`.
       tags:
       - usersService
       parameters:
       - "$ref": "#/components/parameters/page"
-      - "$ref": "#/components/parameters/list"
+      - "$ref": "#/components/parameters/listOrAll"
+      - name: q
+        in: query
+        description: Text to search for in the first name, last name, patronymic,
+          email and position
+        required: false
+        schema:
+          type: string
+      - name: status[]
+        in: query
+        description: "`active`, `fired` (deactivated) or `invited` (has not
+          accepted the invitation yet, only for portal admins). Several values
+          return users with any of them."
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - active
+            - fired
+            - invited
+      - name: department[]
+        in: query
+        description: Department ids. Returns users of any of these departments.
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+      - name: head[]
+        in: query
+        description: Ids of department heads. Returns users of the departments
+          they lead, without the heads themselves.
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+      - name: external_user
+        in: query
+        description: "`true` returns only external users. Ignored when
+          `list=all`."
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: is_app_bot
+        in: query
+        description: "`true` returns only application bots, `false` only people.
+          Omit it to get both."
+        required: false
+        schema:
+          type: boolean
+      - name: firstName
+        in: query
+        description: Part of the first name
+        required: false
+        schema:
+          type: string
+      - name: lastName
+        in: query
+        description: Part of the last name
+        required: false
+        schema:
+          type: string
+      - name: patronymic
+        in: query
+        description: Part of the patronymic
+        required: false
+        schema:
+          type: string
+      - name: position
+        in: query
+        description: Part of the position
+        required: false
+        schema:
+          type: string
+      - name: email
+        in: query
+        description: Part of the main email
+        required: false
+        schema:
+          type: string
+      - name: country
+        in: query
+        description: Part of the country
+        required: false
+        schema:
+          type: string
+      - name: auth_user_id[]
+        in: query
+        description: Values of `authUserId`
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+      - name: birthday
+        in: query
+        description: Birthday range as two Unix timestamps separated by a comma.
+          The second one is not included.
+        required: false
+        schema:
+          type: string
+        example: '631152000,946684800'
+      - name: sort_by
+        in: query
+        description: Sorting by field code, e.g. `sort_by[last_name]=asc`. By
+          default new users come first.
+        required: false
+        style: deepObject
+        explode: true
+        schema:
+          type: object
+          additionalProperties:
+            type: string
+            enum:
+            - asc
+            - desc
+      - name: table_fields[]
+        in: query
+        description: Field codes to return in addition to the basic ones. Omit it
+          to get all fields.
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+      - name: filters
+        in: query
+        description: Filter by field codes, including custom fields, e.g.
+          `filters[condition]=and&filters[filters][0][field]=city&filters[filters][0][operator]=eq&filters[filters][0][values][]=Kyiv`.
+          `condition` is `and` or `or`. Operators are `eq`, `gt`, `gte`, `lt`,
+          `lte`, `like`, `startswith`, `endswith` and `gte-lte` (`values` with the
+          keys `from` and `to`).
+        required: false
+        style: deepObject
+        explode: true
+        schema:
+          type: object
       responses:
         '200':
           description: OK
@@ -42,10 +187,14 @@ paths:
                     type: array
                     items:
                       "$ref": "#/components/schemas/User"
+                  links:
+                    "$ref": "#/components/schemas/PageLinks"
                   meta:
                     "$ref": "#/components/schemas/Meta"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/users/{userId}":
@@ -55,7 +204,8 @@ paths:
       tags:
       - usersService
       summary: Get user by id
-      description: Get user by id.
+      description: Get user by id. The current user needs the permission to view
+        employees.
       responses:
         '200':
           description: OK
@@ -65,11 +215,20 @@ paths:
                 "$ref": "#/components/schemas/User"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     patch:
       summary: Update user data by id.
-      description: Update user data by id.
+      description: |
+        Changes only the fields you send. Available to the user themselves and to users with the permission to edit employees.
+
+        The lists `email`, `phone` and `socialMedia` replace the saved ones: an item with an `id` is updated, an item with an empty `id` is added, and a saved item that is not in the list is deleted. Omit the list to keep it.
+
+        The values of custom fields are sent under the codes of the fields.
       tags:
       - usersService
       requestBody:
@@ -87,6 +246,8 @@ paths:
                 "$ref": "#/components/schemas/User"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
         '422':
@@ -96,7 +257,10 @@ paths:
   "/company/v1/users/{userId}/deactivate":
     post:
       summary: Deactivate user by id
-      description: 'Deactivate user by id.  Returns user data with active: false'
+      description: Deactivates the user, removes them from their departments and
+        takes away their roles. Returns the user data with `active` set to `false`.
+        The current user needs the permission to edit employees. You cannot
+        deactivate yourself or the portal owner.
       tags:
       - usersService
       parameters:
@@ -117,12 +281,16 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/company/v1/users/{userId}/activate":
     post:
       summary: Activate user by id
-      description: 'Activate user by id.  Returns user data with active: true'
+      description: Activates the user, adds them to the main department and gives
+        them the employee role. Returns the user data with `active` set to `true`.
+        The current user needs the permission to edit employees.
       tags:
       - usersService
       parameters:
@@ -138,12 +306,17 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/company/v1/users/{userId}/update_roles":
     patch:
       summary: Update user roles by id.  Returns user data with new roles
-      description: Update user roles by id.  Returns user data with new roles
+      description: Replaces the roles of the user with the ones you send and
+        returns the user data. Send role codes, see "Get roles list". The `OWNER`
+        code is ignored. Available only to portal admins. Your own roles stay
+        unchanged. The user has to be registered and not external.
       tags:
       - usersService
       parameters:
@@ -160,18 +333,21 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/User"
+                "$ref": "#/components/schemas/User"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/company/v1/users/{userId}/update_position":
     patch:
       summary: Update user position by id.  Returns user data with new position
-      description: Update user position by id.  Returns user data with new position
+      description: Update user position by id. Returns user data with new
+        position. Available to the user themselves and to users with the permission
+        to edit employees.
       tags:
       - usersService
       parameters:
@@ -193,12 +369,17 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/users/{userId}/settings":
     get:
       summary: Get user account settings by id.
-      description: Get user account settings by id.
+      description: Get user account settings by id. A setting that was never saved
+        is an empty string.
       tags:
       - usersService
       parameters:
@@ -218,7 +399,8 @@ paths:
       - bearerAuth: []
     patch:
       summary: Update user account settings by id.
-      description: Update user account settings by id.
+      description: Changes only the settings you send. Available only to portal
+        admins.
       tags:
       - usersService
       parameters:
@@ -228,7 +410,7 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/personalSettings"
+              "$ref": "#/components/schemas/UpdatePersonalSettings"
       responses:
         '200':
           description: OK
@@ -236,8 +418,16 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/personalSettings"
+        '201':
+          description: Created. The user had no saved settings before.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/personalSettings"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
         '422':
@@ -247,7 +437,8 @@ paths:
   "/company/v1/users/{userId}/twofa_status":
     get:
       summary: Get two-factor authentication status by id.
-      description: Get two-factor authentication status by id.
+      description: Get two-factor authentication status by id. Available only to
+        portal admins.
       tags:
       - usersService
       parameters:
@@ -270,11 +461,25 @@ paths:
   "/company/v1/users/{userId}/twofa_disable":
     patch:
       summary: Disable two-factor authentication by id.
-      description: Disable two-factor authentication by id.
+      description: |
+        Turns off two-factor authentication for the user. Available only to portal admins.
+
+        To turn it off for the portal owner or another admin, send your own `code` from the authenticator app. Without it the answer is 403 with `twofa_code_required`, and with a wrong one 403 with `twofa_code_invalid`.
       tags:
       - usersService
       parameters:
       - "$ref": "#/components/parameters/userId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  description: Your own code from the authenticator app
+                  example: '555406'
       responses:
         '200':
           description: OK
@@ -285,7 +490,20 @@ paths:
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
-          "$ref": "#/components/responses/Forbidden"
+          description: Forbidden, or two-factor authentication is already disabled
+          content:
+            application/json:
+              schema:
+                allOf:
+                - "$ref": "#/components/schemas/Error"
+                - type: object
+                  properties:
+                    code:
+                      type: string
+                      description: Set only when the authenticator code is missing or wrong
+                      enum:
+                      - twofa_code_required
+                      - twofa_code_invalid
         '404':
           "$ref": "#/components/responses/NotFound"
       security:
@@ -295,7 +513,8 @@ paths:
       tags:
       - usersService
       summary: Get self profile
-      description: Get self profile.
+      description: Get self profile. To read the values of custom fields, use "Get
+        user by id".
       responses:
         '200':
           description: OK
@@ -322,14 +541,15 @@ paths:
                 "$ref": "#/components/schemas/TwoFactorStatus"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
-        '404':
-          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/company/v1/users/me/twofa_enable":
     patch:
       summary: Enable two-factor authentication in a two steps
-      description: Enable two-factor authentication in a two steps
+      description: Enable two-factor authentication in two steps. First send the
+        step `get-qr-code` and scan the QR code from the answer with an
+        authenticator app. Then send the step `verify-secret` with the `code` from
+        the app.
       tags:
       - usersService
       requestBody:
@@ -340,7 +560,15 @@ paths:
               "$ref": "#/components/schemas/TwoFactorEnable"
       responses:
         '200':
-          description: OK
+          description: The QR code for the step `get-qr-code`, the result for `verify-secret`
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - "$ref": "#/components/schemas/TwoFactorGetQr"
+                - "$ref": "#/components/schemas/TwoFactorStatusEnabled"
+        '201':
+          description: Created. The QR code, when the user requests it for the first time.
           content:
             application/json:
               schema:
@@ -348,7 +576,7 @@ paths:
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
-          description: The code has expired
+          description: The code is wrong or has expired
           content:
             application/json:
               schema:
@@ -360,10 +588,17 @@ paths:
                       text:
                         type: array
                         items:
+                          type: string
                           example: The code has expired
                   status:
                     type: boolean
                     example: true
+        '409':
+          description: Two-factor authentication is already enabled
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
         '422':
           "$ref": "#/components/responses/ValidationError"
       security:
@@ -371,9 +606,23 @@ paths:
   "/company/v1/users/me/twofa_disable":
     patch:
       summary: Disable two-factor authentication
-      description: Disable two-factor authentication
+      description: Turns off your own two-factor authentication. Send a `code`
+        from the authenticator app.
       tags:
       - usersService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  description: The current code from the authenticator app
+                  example: '555406'
       responses:
         '200':
           description: OK
@@ -385,18 +634,26 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/users/search":
     get:
       summary: Search
-      description: Search
+      description: "Searches registered users by a part of the email, first name
+        or last name. Send one parameter: when there are several, only the first one
+        is used, in the order `email`, `firstName`, `lastName`. Without them the
+        answer is an empty array. The current user needs the permission to view
+        employees."
       tags:
       - usersService
       parameters:
       - "$ref": "#/components/parameters/searchEmail"
       - "$ref": "#/components/parameters/searchFirstName"
       - "$ref": "#/components/parameters/searchLastName"
+      - "$ref": "#/components/parameters/page"
+      - "$ref": "#/components/parameters/list"
       responses:
         '200':
           description: OK
@@ -406,17 +663,24 @@ paths:
                 type: object
                 properties:
                   data:
-                    "$ref": "#/components/schemas/User"
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/User"
+                  links:
+                    "$ref": "#/components/schemas/PageLinks"
                   meta:
                     "$ref": "#/components/schemas/Meta"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
       security:
       - bearerAuth: []
   "/company/v1/users/upload_avatar":
     post:
       summary: Avatar upload
-      description: Avatar upload
+      description: Uploads an avatar for the current user and returns the user
+        data. Send an empty string in `avatar` to remove the avatar.
       tags:
       - usersService
       requestBody:
@@ -430,9 +694,11 @@ paths:
                 avatar:
                   type: string
                   format: binary
-                  example: avatar.png file
+                  description: An image (jpeg, png, gif or webp) of up to 3 MB
                 userId:
-                  type: string
+                  type: integer
+                  description: Id of the user whose avatar to change. Only for
+                    portal admins, ignored for other users.
                   example: 2
       responses:
         '200':
@@ -440,26 +706,24 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/User"
-                - type: object
-                  properties:
-                    responsibleId:
-                      type: string
-                      example: 2
-                    denial:
-                      type: boolean
-                      example: true
+                "$ref": "#/components/schemas/User"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
-        '403':
-          "$ref": "#/components/responses/Forbidden"
+        '405':
+          description: The file is larger than 3 MB
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/users/get_users_by_field":
     post:
-      summary: Getting a list of users by filter. Available to unauthorized users.
-      description: Getting a list of users by filter. Available to unauthorized users.
+      summary: Getting a list of users by filter.
+      description: Returns users by their ids, including deactivated ones. Without
+        `ids` the answer is an empty array.
       tags:
       - usersService
       requestBody:
@@ -480,10 +744,14 @@ paths:
                     type: array
                     items:
                       "$ref": "#/components/schemas/User"
+                  links:
+                    "$ref": "#/components/schemas/PageLinks"
                   meta:
                     "$ref": "#/components/schemas/Meta"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
       security:
       - bearerAuth: []
   "/company/v1/users/me/settings":
@@ -491,7 +759,8 @@ paths:
       tags:
       - usersService
       summary: Get self settings
-      description: Get self settings.
+      description: Get self settings. A setting that was never saved is an empty
+        string.
       responses:
         '200':
           description: OK
@@ -505,7 +774,7 @@ paths:
       - bearerAuth: []
     patch:
       summary: Update self settings
-      description: Update self settings
+      description: Changes only the settings you send.
       tags:
       - usersService
       requestBody:
@@ -513,10 +782,16 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/personalSettings"
+              "$ref": "#/components/schemas/UpdatePersonalSettings"
       responses:
         '200':
           description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/personalSettings"
+        '201':
+          description: Created. The user had no saved settings before.
           content:
             application/json:
               schema:
@@ -530,12 +805,37 @@ paths:
   "/company/v1/departments":
     get:
       summary: Get departments list
-      description: Get departments list
+      description: |
+        Returns the departments of the portal. A user without the permission to view departments gets only the departments they belong to or lead. Not available to external users.
+
+        With `list=all` the answer is a plain array of departments, without `data`, `links` and `meta`.
       tags:
       - departments (usersService)
       parameters:
       - "$ref": "#/components/parameters/page"
-      - "$ref": "#/components/parameters/list"
+      - "$ref": "#/components/parameters/listOrAll"
+      - name: q
+        in: query
+        description: Text to search for in the name and the description
+        required: false
+        schema:
+          type: string
+      - name: head_id[]
+        in: query
+        description: Ids of department heads
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+      - name: parent_department_id[]
+        in: query
+        description: Ids of parent departments
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
       responses:
         '200':
           description: OK
@@ -548,15 +848,20 @@ paths:
                     type: array
                     items:
                       "$ref": "#/components/schemas/Department"
+                  links:
+                    "$ref": "#/components/schemas/PageLinks"
                   meta:
                     "$ref": "#/components/schemas/Meta"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
       security:
       - bearerAuth: []
     post:
       summary: Create department.
-      description: Create department.
+      description: Creates a department. The current user needs the permission to
+        create departments. The head and the users have to be active and registered.
       tags:
       - departments (usersService)
       requestBody:
@@ -564,26 +869,36 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/DepartmentPatch"
+              allOf:
+              - "$ref": "#/components/schemas/DepartmentPatch"
+              - type: object
+                required:
+                - name
+                properties:
+                  name:
+                    type: string
+                    example: Frontend department
+                  usersIds:
+                    type: array
+                    description: Ids of the users to add to the department
+                    items:
+                      type: integer
+                    example:
+                    - 1
+                    - 2
       responses:
         '201':
-          description: OK
+          description: Created
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/Department"
-                - type: object
-                  properties:
-                    roles:
-                      type: array
-                      items:
-                        type: string
-                      example: "[]"
+                "$ref": "#/components/schemas/Department"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/departments/{departmentId}":
@@ -603,15 +918,18 @@ paths:
                 "$ref": "#/components/schemas/Department"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     patch:
       summary: Update department by id
-      description: Update department data (set head department, move users, set parent
-        department) Available only for head parent department or users with admin
-        permissions. Returns updated department data
+      description: Changes only the fields you send and returns the updated
+        department. The current user needs the permission to edit departments. To
+        change the users, use "Update department users by id." and "Delete users
+        from department".
       tags:
       - departments (usersService)
       requestBody:
@@ -629,13 +947,20 @@ paths:
                 "$ref": "#/components/schemas/Department"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     delete:
       summary: Delete department
-      description: Delete department.
+      description: Deletes the department. The current user needs the permission
+        to delete departments. Its users keep the roles of the department, and those
+        without another department move to the main one. The main department cannot
+        be deleted.
       tags:
       - departments (usersService)
       responses:
@@ -652,8 +977,9 @@ paths:
   "/company/v1/departments/{departmentId}/updateRoles":
     patch:
       summary: Update department roles by id.  Returns department data with new roles
-      description: Update department roles by id.  Returns department data with new
-        roles
+      description: Replaces the roles of the department and returns the department
+        data. Send role codes, see "Get roles list". Unknown codes and `OWNER` are
+        ignored. Available only to portal admins.
       tags:
       - departments (usersService)
       parameters:
@@ -675,12 +1001,16 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/company/v1/departments/{departmentId}/addUsers":
     patch:
       summary: Update department users by id.
-      description: Update department users by id.
+      description: Adds users to the department and removes them from the main
+        one. The users who are already in the department stay in it. External users
+        are ignored. The current user needs the permission to edit departments.
       tags:
       - departments (usersService)
       parameters:
@@ -702,12 +1032,18 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/departments/{departmentId}/deleteUsers":
     patch:
       summary: Delete users from department
-      description: Delete users from department by ids.
+      description: Removes users from the department. A user without another
+        department moves to the main one. The current user needs the permission to
+        edit departments.
       tags:
       - departments (usersService)
       parameters:
@@ -729,12 +1065,17 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/permissions":
     get:
       summary: Get permissions list.
-      description: Get permissions list.
+      description: Get all permissions that a role can have, grouped by action.
+        Available only to portal admins.
       tags:
       - roles (usersService)
       responses:
@@ -743,38 +1084,45 @@ paths:
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/PermissionsList"
+                "$ref": "#/components/schemas/PermissionsAction"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
       security:
       - bearerAuth: []
   "/company/v1/roles":
     get:
       summary: Get roles list.
-      description: Get roles list.
+      description: Get roles list. The roles `OWNER` and `ADMIN` are returned only
+        with `show=all`.
       tags:
       - roles (usersService)
+      parameters:
+      - name: show
+        in: query
+        description: "`all` adds the roles `OWNER` and `ADMIN` to the list"
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      "$ref": "#/components/schemas/RoleList"
-                  meta:
-                    "$ref": "#/components/schemas/Meta"
+                type: array
+                items:
+                  "$ref": "#/components/schemas/RoleList"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
       security:
       - bearerAuth: []
     post:
       summary: Create role.
-      description: Create role.
+      description: Creates a role. Available only to portal admins.
       tags:
       - roles (usersService)
       requestBody:
@@ -785,12 +1133,11 @@ paths:
               "$ref": "#/components/schemas/RoleStore"
       responses:
         '201':
-          description: OK
+          description: Created
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/NewRoleList"
+                "$ref": "#/components/schemas/Role"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
@@ -804,7 +1151,7 @@ paths:
     - "$ref": "#/components/parameters/roleId"
     get:
       summary: Get role by id
-      description: Get role by id.
+      description: Get role by id. Available only to portal admins.
       tags:
       - roles (usersService)
       responses:
@@ -813,19 +1160,22 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/RoleList"
-                - type: object
-                  properties:
-                    permissions:
-                      "$ref": "#/components/schemas/PermissionsAction"
+                "$ref": "#/components/schemas/Role"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     patch:
       summary: Update role by id
-      description: Update role data.
+      description: Changes only the fields you send. The lists `permissions`,
+        `usersIds` and `departmentsIds` replace the saved ones, and an empty list
+        clears them. External users are ignored. For the roles `OWNER` and `ADMIN`
+        only `usersIds` is used, and the current user always keeps the role.
+        Available only to portal admins.
       tags:
       - roles (usersService)
       requestBody:
@@ -833,39 +1183,28 @@ paths:
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/RoleUpdate"
-              - type: object
-                properties:
-                  usersIds:
-                    type: string
-                    example:
-                    - '1'
-                    - '2'
-                  departmentsIds:
-                    type: string
-                    example:
-                    - '1'
-                    - '2'
+              "$ref": "#/components/schemas/RoleUpdate"
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/RoleList"
-                - type: object
-                  properties:
-                    permissions:
-                      "$ref": "#/components/schemas/PermissionsAction"
+                "$ref": "#/components/schemas/Role"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     delete:
       summary: Delete role by id
-      description: Delete role.
+      description: Delete role. The roles `OWNER` and `ADMIN` cannot be deleted.
+        Available only to portal admins.
       tags:
       - roles (usersService)
       responses:
@@ -873,32 +1212,41 @@ paths:
           description: No content
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
-  "/company/v1/users/check_invite":
+  "/company/v1/invites/email/check_invite":
     get:
       summary: Checking if an invitation exists.
-      description: Checking if an invitation exists.
+      description: Checks that the email has an invitation that can still be
+        accepted. The answer is 403 when the user is already registered or the
+        invitation has expired, and 422 when there is no invitation for the email.
       tags:
       - invite (usersService)
       parameters:
-      - "$ref": "#/components/parameters/searchEmail"
+      - name: email
+        in: query
+        description: Email of the invited user
+        required: true
+        schema:
+          type: string
+        example: user@example.com
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: success
+                "$ref": "#/components/schemas/Success"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '422':
-          description: OK
+          description: There is no invitation for this email
           content:
             application/json:
               schema:
@@ -910,6 +1258,7 @@ paths:
                       email:
                         type: array
                         items:
+                          type: string
                           example: Invitation canceled, contact your space partner
                   status:
                     type: boolean
@@ -919,7 +1268,8 @@ paths:
   "/company/v1/invites/email":
     post:
       summary: Create invites.
-      description: Create invites.
+      description: Creates invitations and sends them by email. Available only to
+        portal admins.
       tags:
       - invite (usersService)
       requestBody:
@@ -943,7 +1293,7 @@ paths:
                       example: 32
                     email:
                       type: string
-                      example: stark@gmail.com
+                      example: user@example.com
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
@@ -955,7 +1305,9 @@ paths:
   "/company/v1/invites/email/batch":
     post:
       summary: Create invites.
-      description: Create invites.
+      description: Creates invitations by a list of emails and sends them. The
+        emails of existing users are skipped, and if there are no others, the answer
+        is 403. Available only to portal admins.
       tags:
       - invite (usersService)
       requestBody:
@@ -975,6 +1327,8 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/invites/email/{userId}/repeat_invitation":
@@ -982,7 +1336,8 @@ paths:
     - "$ref": "#/components/parameters/userId"
     patch:
       summary: Resend an invitation
-      description: Resending an invitation.
+      description: Resending an invitation. Not possible for a registered user.
+        Available only to portal admins.
       tags:
       - invite (usersService)
       responses:
@@ -1005,7 +1360,9 @@ paths:
     - "$ref": "#/components/parameters/userId"
     delete:
       summary: Delete invitation
-      description: Delete invitation.
+      description: Deletes the invitation together with the invited user. Not
+        possible for a registered user. The current user needs the permission to
+        delete employees.
       tags:
       - invite (usersService)
       responses:
@@ -1013,12 +1370,17 @@ paths:
           description: No content
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/company/v1/custom_fields/users/fields":
     get:
       summary: Get available fields list.
-      description: Get available fields list.
+      description: Get all fields of the user profile, both system and custom
+        ones.
       tags:
       - custom fields (usersService)
       responses:
@@ -1027,54 +1389,36 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      allOf:
-                      - "$ref": "#/components/schemas/Field"
-                      - type: object
-                        properties:
-                          code:
-                            type: string
-                            example: source
-                  meta:
-                    "$ref": "#/components/schemas/Meta"
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Field"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
       security:
       - bearerAuth: []
     post:
       summary: Create field.
-      description: Create field.
+      description: Creates a custom field of the user profile. Available only to
+        portal admins.
       tags:
       - custom fields (usersService)
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/Field"
+              "$ref": "#/components/schemas/CreateFieldDto"
       responses:
-        '200':
-          description: OK
+        '201':
+          description: Created
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/Field"
-                - type: object
-                  properties:
-                    id:
-                      description: Entity ID
-                      type: integer
-                      example: 11
-                    code:
-                      type: string
-                      example: source
+                "$ref": "#/components/schemas/Field"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '422':
           "$ref": "#/components/responses/ValidationError"
       security:
@@ -1093,56 +1437,46 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/Field"
-                - type: object
-                  properties:
-                    id:
-                      description: Entity ID
-                      type: integer
-                      example: 11
-                    code:
-                      type: string
-                      example: source
+                "$ref": "#/components/schemas/Field"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     patch:
       summary: Edit field by code.
-      description: Edit field by code.
+      description: Changes only the fields you send. The code, the type and
+        `multiple` cannot be changed. Available only to portal admins.
       tags:
       - custom fields (usersService)
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/Field"
+              "$ref": "#/components/schemas/UpdateFieldDto"
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/Field"
-                - type: object
-                  properties:
-                    id:
-                      description: Entity ID
-                      type: integer
-                      example: 11
-                    code:
-                      type: string
-                      example: source
+                "$ref": "#/components/schemas/Field"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     delete:
       summary: Delete field by code.
-      description: Delete field by code.
+      description: Deletes the custom field and its values. System fields cannot
+        be deleted. Available only to portal admins.
       tags:
       - custom fields (usersService)
       responses:
@@ -1150,14 +1484,19 @@ paths:
           description: No content
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/company/v1/custom_fields/users/lists/{field}":
     parameters:
     - "$ref": "#/components/parameters/field"
     get:
-      summary: Get list elements. Available  for all users.
-      description: Get list elements. Available  for all users.
+      summary: Get list elements.
+      description: Get the elements of a field of the type `list` or `label`.
+        Available only to portal admins.
       tags:
       - custom fields (usersService)
       responses:
@@ -1166,33 +1505,44 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/SourceList"
+                "$ref": "#/components/schemas/SourceList"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     post:
       summary: Creating or editing list items.
-      description: Creating or editing list items.
+      description: Creates or edits elements of a field of the type `list` or
+        `label` and returns all its elements. An element with an existing `value` is
+        updated, one with a new `value` is added, and the elements you do not send
+        stay as they are. Available only to portal admins.
       tags:
       - custom fields (usersService)
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/SourceList"
+              "$ref": "#/components/schemas/UpdateSourceList"
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/SourceList"
+                "$ref": "#/components/schemas/SourceList"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/custom_fields/users/lists/{field}/{value}":
@@ -1201,7 +1551,8 @@ paths:
     - "$ref": "#/components/parameters/value"
     delete:
       summary: Deleting a list item.
-      description: Deleting a list item.
+      description: Deletes an element of a field of the type `list` or `label`.
+        Available only to portal admins.
       tags:
       - custom fields (usersService)
       responses:
@@ -1209,9 +1560,13 @@ paths:
           description: No content
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
-  "/company/v1/custom_fields/users/lists/field_section":
+  "/company/v1/custom_fields/users/field_sections":
     get:
       summary: Get field sections list.
       description: Get field sections list.
@@ -1223,18 +1578,9 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      allOf:
-                      - "$ref": "#/components/schemas/FieldSection"
-                      - type: object
-                        properties:
-                          code:
-                            type: string
-                            example: source
+                type: array
+                items:
+                  "$ref": "#/components/schemas/FieldSection"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
       security:
@@ -1242,13 +1588,17 @@ paths:
   "/company/v1/incoming_webhooks":
     get:
       summary: Retrieve Incoming Webhooks List
-      description: Retrieves a list of incoming webhooks added by the user. Available
-        only for admin users.
+      description: |
+        Retrieves the incoming webhooks of the portal. Available only for admin users.
+
+        When you send several of `name`, `active` and `userId`, a webhook that matches any of them is returned.
+
+        With `list=all` the answer is a plain array of webhooks, without `data`, `links` and `meta`.
       tags:
       - incoming webhooks (usersService)
       parameters:
       - "$ref": "#/components/parameters/page"
-      - "$ref": "#/components/parameters/list"
+      - "$ref": "#/components/parameters/listOrAll"
       - "$ref": "#/components/parameters/active"
       - "$ref": "#/components/parameters/createdAt"
       - "$ref": "#/components/parameters/filterUserId"
@@ -1266,6 +1616,8 @@ paths:
                     type: array
                     items:
                       "$ref": "#/components/schemas/IncomingWebhook"
+                  links:
+                    "$ref": "#/components/schemas/PageLinks"
                   meta:
                     "$ref": "#/components/schemas/Meta"
         '401':
@@ -1284,14 +1636,15 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-              - name
-              - permissions
-              "$ref": "#/components/schemas/IncomingWebhookDto"
+              allOf:
+              - "$ref": "#/components/schemas/IncomingWebhookDto"
+              - type: object
+                required:
+                - name
+                - permissions
       responses:
         '201':
-          description: OK
+          description: Created
           content:
             application/json:
               schema:
@@ -1306,7 +1659,9 @@ paths:
       - bearerAuth: []
     delete:
       summary: Mass Delete Incoming Webhooks
-      description: Mass Delete Incoming Webhooks. Available only for admin users.
+      description: Deletes several incoming webhooks. Only the webhooks created by
+        the current user are deleted, and if there are none among the ids, the
+        answer is 403. Available only for admin users.
       tags:
       - incoming webhooks (usersService)
       requestBody:
@@ -1322,13 +1677,15 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/company/v1/incoming_webhooks/{incomingWebhookId}":
     patch:
       summary: Update Incoming Webhook
-      description: Updates an existing incoming webhook. Available only for admin
-        users.
+      description: Changes only the fields you send. The list `permissions`
+        replaces the saved one. Available only for admin users.
       tags:
       - incoming webhooks (usersService)
       parameters:
@@ -1348,6 +1705,8 @@ paths:
                 "$ref": "#/components/schemas/IncomingWebhook"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
         '422':
@@ -1356,7 +1715,8 @@ paths:
       - bearerAuth: []
     delete:
       summary: Delete Incoming Webhook
-      description: Delete Incoming Webhook. Available only for admin users.
+      description: Deletes an incoming webhook. Available only for admin users,
+        and only for the webhooks they created.
       tags:
       - incoming webhooks (usersService)
       parameters:
@@ -1375,10 +1735,15 @@ paths:
   "/company/v1/webhooks":
     get:
       summary: Retrieve Outgoing Webhooks List
-      description: Retrieves a list of outgoing webhooks added by the user. Available
-        only for admin users.
+      description: |
+        Retrieves the outgoing webhooks of the portal. Available only for admin users.
+
+        With `list=all` the answer is a plain array of webhooks, without `data`, `links` and `meta`.
       tags:
       - outgoing webhooks (usersService)
+      parameters:
+      - "$ref": "#/components/parameters/page"
+      - "$ref": "#/components/parameters/listOrAll"
       responses:
         '200':
           description: OK
@@ -1390,14 +1755,27 @@ paths:
                   data:
                     type: array
                     items:
-                      "$ref": "#/components/schemas/OutgoingWebhook"
+                      allOf:
+                      - "$ref": "#/components/schemas/OutgoingWebhook"
+                      - type: object
+                        properties:
+                          deliveries:
+                            "$ref": "#/components/schemas/OutgoingWebhookDeliveries"
+                  links:
+                    "$ref": "#/components/schemas/PageLinks"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
     post:
       summary: Create a New Outgoing Webhook
-      description: Creates a new outgoing webhook with specified details.
+      description: Creates an outgoing webhook. An active webhook asks its URL to
+        confirm the subscription at once, and `confirmed` shows the result.
+        Available only for admin users.
       tags:
       - outgoing webhooks (usersService)
       requestBody:
@@ -1408,7 +1786,7 @@ paths:
               "$ref": "#/components/schemas/CreateOutgoingWebhookDto"
       responses:
         '201':
-          description: OK
+          description: Created
           content:
             application/json:
               schema:
@@ -1417,11 +1795,20 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '409':
+          description: Another webhook is being created right now. Repeat the request later.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
         '422':
           "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
     delete:
       summary: Delete Multiple Outgoing Webhooks
-      description: Deletes multiple outgoing webhooks by their IDs.
+      description: Deletes several outgoing webhooks by their ids. If none of them
+        exists, the answer is 403. Available only for admin users.
       tags:
       - outgoing webhooks (usersService)
       requestBody:
@@ -1437,10 +1824,15 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
+      security:
+      - bearerAuth: []
   "/company/v1/webhooks/{webhookId}":
     delete:
       summary: Delete an Outgoing Webhook
-      description: Deletes an outgoing webhook by ID.
+      description: Deletes an outgoing webhook by id. Available only for admin
+        users.
       tags:
       - outgoing webhooks (usersService)
       parameters:
@@ -1454,10 +1846,14 @@ paths:
           "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
   "/company/v1/webhooks/{webhookId}/toggle":
     patch:
       summary: Toggle Outgoing Webhook Status
-      description: Toggles the active status of an outgoing webhook.
+      description: Turns an active webhook off and an inactive one on. A webhook
+        that is turned on asks its URL to confirm the subscription again. Available
+        only for admin users.
       tags:
       - outgoing webhooks (usersService)
       parameters:
@@ -1473,10 +1869,15 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
   "/company/v1/webhooks/{webhookId}/repeat":
     patch:
       summary: Repeat Outgoing Webhook Action
-      description: Repeats the outgoing webhook action.
+      description: Asks the URL of the webhook to confirm the subscription again.
+        An inactive webhook becomes active. Available only for admin users.
       tags:
       - outgoing webhooks (usersService)
       parameters:
@@ -1492,6 +1893,10 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
 components:
   securitySchemes:
     bearerAuth:
@@ -1508,8 +1913,17 @@ components:
           schema:
             type: object
             properties:
-              message:
-                type: string
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      type: string
+                      example: No resource was found
+              status:
+                type: boolean
+                example: true
     ValidationError:
       description: Validation error response
       content:
@@ -1562,7 +1976,21 @@ components:
       description: how many items should be per page
       required: false
       schema:
-        type: number
+        type: integer
+        default: 20
+      example: 10
+    listOrAll:
+      name: list
+      in: query
+      description: How many items to return per page, or `all` to return every
+        item without pages
+      required: false
+      schema:
+        oneOf:
+        - type: integer
+        - type: string
+          enum:
+          - all
         default: 20
       example: 10
     userId:
@@ -1575,6 +2003,7 @@ components:
     searchEmail:
       name: email
       in: query
+      description: Part of the email
       required: false
       schema:
         type: string
@@ -1582,13 +2011,15 @@ components:
     searchFirstName:
       name: firstName
       in: query
+      description: Part of the first name
       required: false
       schema:
         type: string
       example: Stas
     searchLastName:
-      name: LastName
+      name: lastName
       in: query
+      description: Part of the last name
       required: false
       schema:
         type: string
@@ -1599,14 +2030,14 @@ components:
       description: Department id
       required: true
       schema:
-        type: string
+        type: integer
     roleId:
       name: roleId
       in: path
       description: Role id
       required: true
       schema:
-        type: string
+        type: integer
     field:
       name: field
       in: path
@@ -1617,20 +2048,25 @@ components:
     value:
       name: value
       in: path
-      description: list value code
+      description: The `value` of the list element
       required: true
       schema:
         type: string
     active:
       name: active
       in: query
-      description: Active
+      description: "`1` returns only active webhooks, `0` only inactive ones"
       required: false
       schema:
-        type: boolean
+        type: integer
+        enum:
+        - 0
+        - 1
     createdAt:
       name: created_at[][]
       in: query
+      description: Creation time ranges as `[from, to)` pairs of Unix timestamps,
+        e.g. `created_at[0][]=1732700000&created_at[0][]=1732800000`
       required: false
       style: deepObject
       explode: true
@@ -1646,7 +2082,7 @@ components:
     filterUserId:
       name: userId
       in: query
-      description: User id
+      description: Id of the user who created the webhook
       required: false
       schema:
         type: integer
@@ -1673,13 +2109,14 @@ components:
           - groups
           - files
           - email
+          - history
       example:
       - tasks
       - crm
     name:
       name: name
       in: query
-      description: Name
+      description: Part of the name
       required: false
       schema:
         type: string
@@ -1700,6 +2137,8 @@ components:
   schemas:
     User:
       type: object
+      description: The values of custom fields are returned next to these fields,
+        under the codes of the custom fields.
       properties:
         id:
           type: integer
@@ -1727,19 +2166,41 @@ components:
           example: Kiyv
         avatar:
           type: string
-          example: "/storage/avatars/c4ca423/avatar.jpeg"
-        aboutMyself:
-          type: string
+          description: URL of the avatar, or an empty string
+          example: https://domain.uspacy.ua/avatar.jpeg
+        about_myself:
+          type:
+          - string
+          - "null"
           example: about me
         active:
           type: boolean
         registered:
           type: boolean
+          description: "`false` while the user has not accepted the invitation"
           example: true
+        external_user:
+          type: boolean
+          example: false
+        is_app_bot:
+          type: boolean
+          description: "`true` for a user that belongs to an application"
+          example: false
+        is_online:
+          type: boolean
+          example: true
+        last_seen_at:
+          type:
+          - string
+          - "null"
+          format: date-time
+          example: '2024-11-27T20:28:33.000000Z'
         birthday:
-          "$ref": "#/components/schemas/Date"
-        dateOfDismiss:
-          "$ref": "#/components/schemas/Date"
+          type:
+          - integer
+          - "null"
+          description: timestamp in seconds
+          example: 631152000
         showBirthYear:
           type: boolean
           default: false
@@ -1759,22 +2220,83 @@ components:
           - '2'
         socialMedia:
           "$ref": "#/components/schemas/SocialMedia"
+        status:
+          type:
+          - object
+          - "null"
+          description: The status that the user set, `null` when there is none
+          properties:
+            emoji:
+              type: string
+            title:
+              type:
+              - string
+              - "null"
+            description:
+              type:
+              - string
+              - "null"
+            removeStatusAfter:
+              type:
+              - integer
+              - "null"
+              description: When the status disappears, timestamp in seconds
+            setAt:
+              type:
+              - integer
+              - "null"
+              description: timestamp in seconds
+        authUserId:
+          type: integer
+          example: 1
         emailInvitation:
-          type: boolean
+          type:
+          - boolean
+          - string
+          description: Whether the invitation was sent by email. Only for portal
+            admins, filled in only in "Get users list", otherwise an empty string.
           example: true
         dateOfInvitation:
-          "$ref": "#/components/schemas/Date"
+          type:
+          - integer
+          - string
+          description: Timestamp in seconds. Only for portal admins, filled in
+            only in "Get users list", otherwise an empty string.
+          example: 1654180120
+    PageLinks:
+      type: object
+      properties:
+        first:
+          type:
+          - string
+          - "null"
+          example: https://domain.uspacy.ua/company/v1/users?page=1
+        last:
+          type:
+          - string
+          - "null"
+          example: https://domain.uspacy.ua/company/v1/users?page=1
+        prev:
+          type:
+          - string
+          - "null"
+        next:
+          type:
+          - string
+          - "null"
     Meta:
       type: object
       properties:
-        currentPage:
-          type: number
+        current_page:
+          type: integer
           example: 1
         from:
-          type: number
+          type:
+          - integer
+          - "null"
           example: 1
-        lastPage:
-          type: number
+        last_page:
+          type: integer
           example: 1
         links:
           type: array
@@ -1782,31 +2304,40 @@ components:
             type: object
             properties:
               url:
-                type: string
-                example: 
+                type:
+                - string
+                - "null"
+                example:
               label:
                 type: string
                 example: Previous
+              page:
+                type:
+                - integer
+                - "null"
+                example:
               active:
                 type: boolean
                 example: false
         path:
           type: string
-          example: https://domain.uspacy.ua/groups/v1/groups
-        perPage:
-          type: number
+          example: https://domain.uspacy.ua/company/v1/users
+        per_page:
+          type: integer
           example: 20
         to:
-          type: number
+          type:
+          - integer
+          - "null"
           example: 2
         total:
-          type: number
+          type: integer
           example: 2
     UpdateUserDto:
       type: object
       properties:
         email:
-          "$ref": "#/components/schemas/Email"
+          "$ref": "#/components/schemas/UpdateUserEmails"
         firstName:
           type: string
           example: Stas
@@ -1830,22 +2361,93 @@ components:
           type: string
           example: about me
         phone:
-          "$ref": "#/components/schemas/Phone"
+          "$ref": "#/components/schemas/UpdateUserPhones"
         birthday:
-          "$ref": "#/components/schemas/Date"
+          type:
+          - integer
+          - "null"
+          description: timestamp in seconds
+          example: 631152000
         showBirthYear:
           type: boolean
           default: false
           example: true
         active:
           type: boolean
+          description: Ignored for the current user. To deactivate a user, use
+            "Deactivate user by id".
         socialMedia:
-          "$ref": "#/components/schemas/SocialMedia"
+          "$ref": "#/components/schemas/UpdateUserSocialMedia"
+    UpdateUserEmails:
+      type: array
+      description: Additional emails of the user. The main email cannot be changed.
+      items:
+        type: object
+        required:
+        - id
+        - value
+        properties:
+          id:
+            type: string
+            description: Id of a saved email, or an empty string for a new one
+            example: 01gdnpddf5xgzxqvcn4x83mc2s
+          type:
+            type: string
+            default: work
+            example: work
+          value:
+            type: string
+            example: user@example.com
+    UpdateUserPhones:
+      type: array
+      description: Phones of the user. A number that belongs to another user is skipped.
+      items:
+        type: object
+        required:
+        - id
+        - value
+        properties:
+          id:
+            type: string
+            description: Id of a saved phone, or an empty string for a new one
+            example: 01gdnpddf5xgzxqvcn4x83mc2s
+          type:
+            type: string
+            default: mobile
+            example: mobile
+          value:
+            type: string
+            example: "+380123456789"
+    UpdateUserSocialMedia:
+      type: array
+      items:
+        type: object
+        required:
+        - id
+        - name
+        - link
+        properties:
+          id:
+            type: string
+            description: Id of a saved link, or an empty string for a new one
+            example: ''
+          name:
+            type: string
+            example: facebook
+          link:
+            type: string
+            example: https://www.facebook.com
     UpdateRolesDto:
-      allOf:
-      - "$ref": "#/components/schemas/Roles"
+      type: array
+      items:
+        type: string
+      example:
+      - ADMIN
+      - Employee
     UpdateUserPosition:
       type: object
+      required:
+      - position
       properties:
         position:
           type: string
@@ -1858,7 +2460,8 @@ components:
           type: string
           example: first-last
         lang:
-          "$ref": "#/components/schemas/SystemAvailableLangs"
+          type: string
+          example: en-US
         timeFormat:
           type: string
           example: 24-hours
@@ -1876,6 +2479,50 @@ components:
           example: "#ff0000"
         themeDecor:
           type: string
+          example: standard
+        themeName:
+          type: string
+          example: light
+        click2callEnabled:
+          type:
+          - boolean
+          - "null"
+          description: "`null` means that the general setting of the portal is
+            used"
+    UpdatePersonalSettings:
+      type: object
+      description: A setting that is omitted or `null` keeps its value.
+      properties:
+        nameFormat:
+          type: string
+          enum:
+          - first-last
+          - last-first
+          - first-middle-last
+          - last-first-middle
+        lang:
+          "$ref": "#/components/schemas/SystemAvailableLangs"
+        timeFormat:
+          type: string
+          enum:
+          - 12-hours
+          - 24-hours
+        dateFormat:
+          type: string
+          example: hh:mm:ss
+        timezone:
+          type: string
+          example: Kiev +2
+        firstDay:
+          type: string
+          enum:
+          - monday
+          - sunday
+        themeAccentColor:
+          type: string
+          example: "#ff0000"
+        themeDecor:
+          type: string
           enum:
           - standard
           - framed
@@ -1885,6 +2532,11 @@ components:
           - dark
           - light
           - highlighted
+        click2callEnabled:
+          type:
+          - boolean
+          - "null"
+          description: "`null` switches to the general setting of the portal"
     TwoFactorStatus:
       type: object
       properties:
@@ -1899,6 +2551,15 @@ components:
         message:
           type: string
           example: Two-factor authentication was successfully disabled
+    TwoFactorStatusEnabled:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Two-factor authentication was successfully enabled
     TwoFactorEnable:
       type: object
       required:
@@ -1912,7 +2573,8 @@ components:
         code:
           type: string
           example: '555406'
-          description: Available on a second step (check-code)
+          description: The code from the authenticator app. Required for the step
+            `verify-secret`.
     TwoFactorGetQr:
       type: object
       properties:
@@ -1928,31 +2590,46 @@ components:
         ids:
           type: array
           items:
-            type: string
+            type: integer
           example:
-          - '1'
-          - '2'
+          - 1
+          - 2
+        page:
+          type: integer
+          default: 1
+        list:
+          type: integer
+          description: how many items should be per page
+          default: 20
     Department:
       type: object
       properties:
         id:
           type: integer
-          example: 1
-        description:
-          type: string
-          example: Test department
+          example: 2
         name:
           type: string
           example: Frontend department
+        description:
+          type: string
+          example: Test department
+        main:
+          type: boolean
+          description: "`true` for the main department of the portal. Not returned
+            by \"Create department.\""
+          example: false
         headId:
           type: string
-          example: 1
+          description: Id of the head, or an empty string
+          example: '1'
         parentDepartmentId:
           type: string
-          default: 
-          example: 1
+          description: Id of the parent department, or an empty string
+          example: '1'
         usersIds:
-          type: string
+          type: array
+          items:
+            type: string
           example:
           - '1'
           - '2'
@@ -1965,157 +2642,63 @@ components:
           type: string
           example: Frontend department
         headId:
-          type: string
+          type:
+          - integer
+          - "null"
+          description: Id of the head. `null` removes the head.
           example: 1
         description:
-          type: string
+          type:
+          - string
+          - "null"
           example: example
         parentDepartmentId:
-          type: string
-          default: ''
+          type:
+          - integer
+          - "null"
           example: 1
     UserIds:
       type: array
       items:
-        type: string
+        type: integer
       example:
-      - '1'
-      - '2'
-    PermissionsList:
-      type: object
-      properties:
-        create:
-          type: string
-          example:
-          - crm.lead.create.allowed
-          - crm.contact.create.allowed
-          - crm.company.create.allowed
-          - crm.deal.create.allowed
-          - crm.invoice.create.allowed
-          - crm.product.create.allowed
-          - crm.activity.create.allowed
-          - hrm.hiring.create.allowed
-          - hrm.candidate.create.allowed
-          - hrm.department.create.allowed
-          - hrm.employee.create.allowed
-          - tasks.task.create.allowed
-          - tasks.board.create.allowed
-          - tasks.template.create.allowed
-        view:
-          type: string
-          example:
-          - crm.lead.view.allowed
-          - crm.lead.view.department
-          - crm.lead.view.mine
-          - crm.contact.view.allowed
-          - crm.contact.view.department
-          - crm.contact.view.mine
-          - crm.company.view.allowed
-          - crm.company.view.mine
-          - crm.deal.view.allowed
-          - crm.deal.view.mine
-          - crm.invoice.view.allowed
-          - crm.invoice.view.mine
-          - crm.product.view.allowed
-          - crm.activity.view.allowed
-          - crm.activity.view.mine
-          - hrm.hiring.view.allowed
-          - hrm.candidate.view.allowed
-          - hrm.department.view.allowed
-          - hrm.employee.view.allowed
-          - hrm.employee.view.mine
-          - tasks.task.view.allowed
-          - tasks.task.view.department
-          - tasks.task.view.mine
-          - tasks.board.view.allowed
-          - tasks.board.view.department
-          - tasks.template.view.allowed
-          - tasks.template.view.department
-        edit:
-          type: string
-          example:
-          - crm.lead.edit.allowed
-          - crm.lead.edit.department
-          - crm.lead.edit.mine
-          - crm.contact.edit.allowed
-          - crm.contact.edit.department
-          - crm.contact.edit.mine
-          - crm.company.edit.allowed
-          - crm.company.edit.mine
-          - crm.deal.edit.allowed
-          - crm.deal.edit.mine
-          - crm.invoice.edit.allowed
-          - crm.invoice.edit.mine
-          - crm.product.edit.allowed
-          - crm.activity.edit.allowed
-          - crm.activity.edit.mine
-          - hrm.hiring.edit.allowed
-          - hrm.candidate.edit.allowed
-          - hrm.department.edit.allowed
-          - hrm.employee.edit.allowed
-          - hrm.employee.edit.mine
-          - tasks.task.edit.allowed
-          - tasks.task.edit.department
-          - tasks.task.edit.mine
-          - tasks.board.edit.allowed
-          - tasks.board.edit.mine
-          - tasks.template.edit.allowed
-          - tasks.template.edit.mine
-          - news_feed.news.edit.allowed
-        delete:
-          type: string
-          example:
-          - crm.lead.delete.allowed
-          - crm.contact.delete.allowed
-          - crm.company.delete.allowed
-          - crm.deal.delete.allowed
-          - crm.invoice.delete.allowed
-          - crm.product.delete.allowed
-          - crm.activity.delete.allowed
-          - crm.activity.delete.mine
-          - hrm.hiring.delete.allowed
-          - hrm.candidate.delete.allowed
-          - hrm.department.delete.allowed
-          - hrm.employee.delete.allowed
-          - tasks.task.delete.allowed
-          - tasks.task.delete.mine
-          - tasks.board.delete.allowed
-          - tasks.board.delete.mine
-          - tasks.template.delete.allowed
-          - tasks.template.delete.mine
-          - news_feed.news.delete.allowed
-        export:
-          type: string
-          example:
-          - crm.lead.export.allowed
-          - crm.contact.export.allowed
-          - crm.company.export.allowed
-          - crm.deal.export.allowed
-          - crm.invoice.export.allowed
-          - crm.product.export.allowed
-          - crm.activity.export.allowed
-          - hrm.hiring.export.allowed
-          - hrm.candidate.export.allowed
-          - hrm.department.export.allowed
-          - hrm.employee.export.allowed
-          - tasks.task.export.allowed
-          - tasks.template.export.allowed
+      - 1
+      - 2
     RoleList:
       type: object
       properties:
         id:
-          type: string
-          example: 1
+          type: integer
+          example: 3
         title:
           type: string
-          example: Admin
+          example: Manager
         code:
           type: string
-          example: ADMIN
-        userlist:
-          "$ref": "#/components/schemas/Userlist"
-        departmentlist:
-          "$ref": "#/components/schemas/Departmentlist"
+          example: manager
+        updated_by:
+          type:
+          - integer
+          - "null"
+          description: Id of the user who changed the role last
+          example: 1
+        userList:
+          type: array
+          description: Users who have the role. Only for portal admins.
+          items:
+            "$ref": "#/components/schemas/UserForRole"
+        departmentList:
+          type: array
+          description: Departments that have the role. Only for portal admins.
+          items:
+            "$ref": "#/components/schemas/DepartmentForRole"
+    Role:
+      allOf:
+      - "$ref": "#/components/schemas/RoleList"
+      - type: object
+        properties:
+          permissions:
+            "$ref": "#/components/schemas/PermissionsAction"
     RoleStore:
       type: object
       required:
@@ -2123,80 +2706,83 @@ components:
       properties:
         title:
           type: string
-          example: Admin
+          example: Manager
         code:
           type: string
-          example: ADMIN
+          description: Code of the role in snake_case, unique on the portal. If
+            omitted, it is made from the title.
+          example: manager
         permissions:
           "$ref": "#/components/schemas/PermissionsStore"
-    NewRoleList:
-      type: object
-      properties:
-        id:
-          type: string
-          example: 1
-        title:
-          type: string
-          example: Admin
-        code:
-          type: string
-          example: ADMIN
-        userList:
-          type: array
-        departmentList:
-          type: array
-        permissions:
-          "$ref": "#/components/schemas/PermissionsAction"
     PermissionsAction:
       type: object
+      description: Permissions grouped by action. The last part shows the scope,
+        e.g. `mine`, `department` or `allowed` (everything).
       properties:
         create:
-          type: string
+          type: array
+          items:
+            type: string
           example:
-          - crm.lead.create.mine
-          - crm.lead.create.allowed
-          - crm.lead.create.department
+          - crm.leads.create.allowed
+          - tasks.task.create.allowed
         view:
-          type: string
+          type: array
+          items:
+            type: string
           example:
-          - crm.lead.view.mine
-          - crm.lead.view.allowed
-          - crm.lead.view.department
+          - crm.leads.view.department
+          - tasks.task.view.mine
         edit:
-          type: string
+          type: array
+          items:
+            type: string
           example:
-          - crm.lead.edit.mine
-          - crm.lead.edit.allowed
-          - crm.lead.edit.department
+          - crm.leads.edit.department
+          - tasks.task.edit.mine
         delete:
-          type: string
+          type: array
+          items:
+            type: string
           example:
-          - crm.lead.delete.mine
-          - crm.lead.delete.allowed
-          - crm.lead.delete.department
-        export:
-          type: string
-          example:
-          - crm.lead.export.mine
-          - crm.lead.export.allowed
-          - crm.lead.export.department
+          - crm.leads.delete.mine
+          - tasks.task.delete.mine
+        tab:
+          type: array
+          items:
+            type: string
     RoleUpdate:
       type: object
       properties:
         title:
           type: string
-          example: Admin
+          example: Manager
         permissions:
           "$ref": "#/components/schemas/PermissionsStore"
+        usersIds:
+          type: array
+          items:
+            type: integer
+          example:
+          - 1
+          - 2
+        departmentsIds:
+          type: array
+          items:
+            type: integer
+          example:
+          - 1
+          - 2
     InvitesStore:
       type: array
+      minItems: 1
       items:
         "$ref": "#/components/schemas/InviteExample"
       example:
-      - email: stark@gmail.com
+      - email: user@example.com
         firstName: Tony
         lastName: Stark
-      - email: benner@gmail.com
+      - email: user2@example.com
         firstName: Bruce
         lastName: Benner
     InvitesBatchStore:
@@ -2204,8 +2790,8 @@ components:
       items:
         type: string
       example:
-      - stark@gmail.com
-      - benner@gmail.com
+      - user@example.com
+      - user2@example.com
     Success:
       type: object
       properties:
@@ -2215,6 +2801,19 @@ components:
         message:
           type: string
           example: success
+    Error:
+      type: object
+      properties:
+        errors:
+          type: object
+          properties:
+            text:
+              type: array
+              items:
+                type: string
+        status:
+          type: boolean
+          example: true
     Field:
       type: object
       properties:
@@ -2224,6 +2823,15 @@ components:
         code:
           type: string
           example: source
+        type:
+          type: string
+          example: list
+        field_section_id:
+          type:
+          - integer
+          - string
+          description: Id of the field section, or an empty string
+          example: 11
         required:
           type: boolean
           example: false
@@ -2239,41 +2847,194 @@ components:
         multiple:
           type: boolean
           example: false
-        fieldSectionId:
-          type: integer
-          example: 11
+        system_field:
+          type: boolean
+          description: "`true` for a built-in field"
+          example: false
+        base_field:
+          type: boolean
+          example: false
+        sort:
+          type:
+          - integer
+          - string
+          description: Position in the list, or an empty string
+          example: 90
         default_value:
           type: string
-          example: value
+          example: ''
         tooltip:
           type: string
-          example: example
+          example: ''
+        display_in_tabs:
+          type: boolean
+          example: false
+        values:
+          type: array
+          description: Elements of a field of the type `list` or `label`
+          items:
+            "$ref": "#/components/schemas/SourceListItem"
+        access:
+          type: object
+          description: What the current user may do with the field
+          properties:
+            view:
+              type: boolean
+              example: true
+            edit:
+              type: boolean
+              example: true
+        permissions:
+          "$ref": "#/components/schemas/FieldPermissions"
+    CreateFieldDto:
+      type: object
+      required:
+      - name
+      - type
+      properties:
+        name:
+          type: string
+          example: Source
         type:
           type: string
-          example: entity_reference
-        entity_reference_id:
-          type: integer
-          example: 123
-        sort:
-          type: integer
-          example: 90
-    SourceList:
-      properties:
-        title:
+          enum:
+          - string
+          - textarea
+          - integer
+          - float
+          - list
+          - label
+          - datetime
+          - money
+          - phone
+          - email
+          - link
+          - user_id
+          - photo
+          - social
+          - boolean
+          - file
+          - address
+        code:
           type: string
-          example: Shop
-        value:
-          type: string
-          example: shop
-        color:
-          type: string
-          example: "#6AD01F"
-        sort:
-          type: integer
-          example: 20
-        selected:
+          description: Code of the field, cannot consist only of digits. If
+            omitted, it is made from the name.
+          example: source
+        multiple:
           type: boolean
-          example: true
+          description: Whether the field can have several values
+          default: false
+        sort:
+          type:
+          - integer
+          - "null"
+          minimum: 0
+          maximum: 65535
+          example: 90
+        required:
+          type: boolean
+          default: false
+        editable:
+          type: boolean
+          default: true
+        show:
+          type: boolean
+          default: true
+        hidden:
+          type: boolean
+          default: false
+        default_value:
+          type:
+          - string
+          - "null"
+        tooltip:
+          type:
+          - string
+          - "null"
+        field_section_id:
+          type:
+          - integer
+          - "null"
+          description: Id of the field section
+        permissions:
+          "$ref": "#/components/schemas/FieldPermissions"
+    UpdateFieldDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Source
+        sort:
+          type:
+          - integer
+          - "null"
+          minimum: 0
+          maximum: 65535
+          example: 90
+        required:
+          type: boolean
+        editable:
+          type: boolean
+        show:
+          type: boolean
+        hidden:
+          type: boolean
+        default_value:
+          type:
+          - string
+          - "null"
+        tooltip:
+          type:
+          - string
+          - "null"
+        field_section_id:
+          type:
+          - integer
+          - "null"
+          description: Id of the field section
+        permissions:
+          "$ref": "#/components/schemas/FieldPermissions"
+    FieldPermissions:
+      type:
+      - object
+      - "null"
+      description: Who can view and edit the values of a custom field. Only for
+        portal admins. `null` means that all users can.
+      required:
+      - view
+      - edit
+      properties:
+        view:
+          "$ref": "#/components/schemas/FieldPermissionRule"
+        edit:
+          "$ref": "#/components/schemas/FieldPermissionRule"
+    FieldPermissionRule:
+      type: object
+      required:
+      - all
+      properties:
+        all:
+          type: boolean
+          description: "`true` allows it to all users"
+          example: false
+        roles:
+          type: array
+          description: Ids of roles
+          items:
+            type: integer
+          example:
+          - 3
+        users:
+          type: array
+          description: Ids of users
+          items:
+            type: integer
+          example:
+          - 1
+    SourceList:
+      type: array
+      items:
+        "$ref": "#/components/schemas/SourceListItem"
       example:
       - title: Shop
         value: shop
@@ -2285,6 +3046,58 @@ components:
         color: ''
         sort: 20
         selected: false
+    SourceListItem:
+      type: object
+      properties:
+        title:
+          type: string
+          example: Shop
+        value:
+          type: string
+          example: shop
+        color:
+          type: string
+          example: "#6AD01F"
+        sort:
+          type:
+          - integer
+          - string
+          description: Position in the list, or an empty string
+          example: 20
+        selected:
+          type: boolean
+          description: Whether the element is chosen by default
+          example: true
+    UpdateSourceList:
+      type: array
+      items:
+        type: object
+        required:
+        - value
+        properties:
+          title:
+            type: string
+            example: Shop
+          value:
+            type:
+            - string
+            - "null"
+            description: Code of the element. When it is empty, the code is made
+              from the title.
+            example: shop
+          color:
+            type:
+            - string
+            - "null"
+            example: "#6AD01F"
+          sort:
+            type:
+            - integer
+            - "null"
+            example: 20
+          selected:
+            type: boolean
+            example: true
     FieldSection:
       type: object
       properties:
@@ -2344,6 +3157,7 @@ components:
                 - groups
                 - files
                 - email
+                - history
                 description: The service that the webhook has permission for.
             required:
             - service
@@ -2383,6 +3197,7 @@ components:
                 - groups
                 - files
                 - email
+                - history
                 description: The service that the webhook has permission for.
             required:
             - service
@@ -2391,13 +3206,14 @@ components:
           - service: tasks
     MassDeleteIncomingWebhookDto:
       type: object
+      required:
+      - ids
       properties:
         ids:
+          type: array
           description: Array of Incoming Webhooks IDs
-          schema:
-            type: array
-            items:
-              type: integer
+          items:
+            type: integer
           example:
           - 1
           - 2
@@ -2412,7 +3228,6 @@ components:
           type: string
           format: uri
           example: https://my-webhook-domain/?param=uspacy
-          description: Should be unique per portal
         active:
           type: boolean
           example: true
@@ -2422,6 +3237,8 @@ components:
           example: 1
         confirmed:
           type: boolean
+          description: Whether the URL confirmed the subscription. Events are sent
+            only to a confirmed webhook.
           example: true
           default: false
         created_at:
@@ -2434,6 +3251,40 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/OutgoingWebhookEvent"
+    OutgoingWebhookDeliveries:
+      type:
+      - array
+      - "null"
+      description: The latest deliveries, newest first. `null` when they are
+        temporarily unavailable.
+      items:
+        type: object
+        properties:
+          id:
+            type: integer
+          message_id:
+            type: string
+          success:
+            type: boolean
+          status_code:
+            type:
+            - integer
+            - "null"
+            description: HTTP status of the answer
+            example: 200
+          error_code:
+            type:
+            - string
+            - "null"
+          response:
+            type:
+            - string
+            - "null"
+          attempts:
+            type: integer
+            example: 1
+          created_at:
+            type: string
     CreateOutgoingWebhookDto:
       type: object
       required:
@@ -2444,13 +3295,15 @@ components:
           type: string
           format: uri
           example: https://my-webhook-domain/?param=uspacy
-          description: Should be unique per portal
+          description: Public address, unique per portal
         active:
           type: boolean
           example: true
           default: false
         events:
           type: array
+          description: All events of a webhook need the same `actions`.
+            `update_stage` cannot be combined with other actions.
           items:
             "$ref": "#/components/schemas/OutgoingWebhookEvent"
     MassDeleteOutgoingWebhookDto:
@@ -2474,42 +3327,41 @@ components:
     multipleEmail:
       type: array
       items:
+        type: object
         properties:
           id:
             type: string
+            description: Empty for the main email
             example: 01gdnpddf5xgzxqvcn4x83mc2s
           type:
             type: string
             example: main
           value:
             type: string
-            example: stark@gmail.com
+            example: user@example.com
           main:
             type: boolean
             example: true
       example:
       - id: ''
         type: main
-        value: stark@gmail.com
+        value: user@example.com
         main: true
       - id: 01gdnpddf5xgzxqvcn4x83mc2s
         type: work
-        value: benner@gmail.com
+        value: user2@example.com
         main: false
     Phone:
       type: array
       items:
+        type: object
         properties:
           id:
             type: string
             example: 01gdnpddf5xgzxqvcn4x83mc2s
           type:
             type: string
-            enum:
-            - WORK
-            - MOBILE
-            - HOME
-            example: WORK
+            example: mobile
           value:
             type: string
             example: "+380123456789"
@@ -2524,6 +3376,7 @@ components:
     SocialMedia:
       type: array
       items:
+        type: object
         properties:
           id:
             type: string
@@ -2534,9 +3387,6 @@ components:
           link:
             type: string
             example: https://www.facebook.com
-    Email:
-      type: string
-      example: user@example.com
     SystemAvailableLangs:
       type: string
       enum:
@@ -2545,22 +3395,15 @@ components:
       - pl
       - es-ES
       - uk
-    Userlist:
-      type: array
-      items:
-        "$ref": "#/components/schemas/UserForRole"
-    Departmentlist:
-      type: array
-      items:
-        "$ref": "#/components/schemas/DepartmentForRole"
     PermissionsStore:
       type: array
+      description: Names of permissions, see "Get permissions list."
       items:
         type: string
       example:
-      - crm.lead.edit.mine
-      - crm.lead.delete.allowed
-      - crm.lead.edit.department
+      - crm.leads.edit.mine
+      - crm.leads.delete.allowed
+      - crm.leads.view.department
     InviteExample:
       type: object
       required:
@@ -2568,13 +3411,17 @@ components:
       properties:
         email:
           type: string
-          example: stark@gmail.com
+          example: user@example.com
         firstName:
           type: string
           example: Tony
         lastName:
           type: string
           example: Stark
+        externalUser:
+          type: boolean
+          description: "`true` invites an external user"
+          default: false
     OutgoingWebhookEvent:
       type: object
       required:
@@ -2589,6 +3436,7 @@ components:
           - tasks
           - news_feed
           - comments
+          - activities
           example: crm
         type:
           type: string
@@ -2597,6 +3445,7 @@ components:
           - comment
           - task
           - entity_crm
+          - activity
           example: entity_crm
         table_name:
           type:
@@ -2616,7 +3465,7 @@ components:
       type: object
       properties:
         id:
-          type: string
+          type: integer
           example: 1
         firstName:
           type: string
@@ -2627,13 +3476,16 @@ components:
         avatar:
           type: string
           example: path to avatar
+        position:
+          type: string
+          example: CTO
         dateUpdate:
           "$ref": "#/components/schemas/Date"
     DepartmentForRole:
       type: object
       properties:
         id:
-          type: string
+          type: integer
           example: 1
         name:
           type: string
