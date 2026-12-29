@@ -323,4 +323,4 @@ components:
           type: array
           description: Nested groups of the same structure, up to two levels deep
           items:
-            type: object
+            "$ref": "#/components/schemas/DuplicateGroup"
