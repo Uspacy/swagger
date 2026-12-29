@@ -24,8 +24,33 @@ paths:
       tags:
         - activities
       summary: Get activities list
+      description: Returns the activities available to you, the latest start time first. If you have no right to view all activities, these are the ones where you are the responsible user or a participant. An activity must match all the filters, but only one of `responsible_id[]`, `created_by[]`, `changed_by[]` and `participants[]` if several of them are sent. Not available to external guests.
       parameters:
-        - name: responsible_id
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search by id and by a part of the title or the description
+        - name: responsible_id[]
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: created_by[]
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: changed_by[]
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+          description: Users who changed the activity last
+        - name: participants[]
           in: query
           schema:
             type: array
@@ -35,52 +60,69 @@ paths:
           in: query
           schema:
             type: string
+          description: A part of the title. Ignored if `q` is sent.
         - $ref: "#/components/parameters/list"
         - $ref: "#/components/parameters/page"
         - name: params
           in: query
+          description: Linked CRM items. The key is the entity code with `[]` (`leads[]`, `deals[]`, `contacts[]`, `companies[]`, `tasks[]` or the code of a custom entity), the value is the id of the item.
           schema:
             type: object
             additionalProperties:
-              type: array
-              items:
-                type: integer
+              type: integer
           style: form
           explode: true
           example:
             leads[]: 1
             companies[]: 23
             contacts[]: 41
-        - name: id
+        - name: id[]
           in: query
           schema:
             type: array
             items:
               type: integer
-        - name: start_time
+        - name: start_time[0][]
           in: query
           schema:
             type: array
+            minItems: 2
+            maxItems: 2
             items:
-              type: array
-              items:
-                type: integer
-        - name: type
+              type: integer
+          description: Range of the start time, two Unix timestamps. For more ranges add `start_time[1][]` and so on.
+        - name: created_at[0][]
+          in: query
+          schema:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+          description: Range of the creation time, two Unix timestamps
+        - name: type[]
           in: query
           schema:
             type: array
             items:
               $ref: "#/components/schemas/ActivityType"
-        - name: priority
+        - name: priority[]
           in: query
           schema:
             type: array
             items:
               $ref: "#/components/schemas/ActivityPriority"
-        - name: status
+        - name: status[]
           in: query
           schema:
-            $ref: "#/components/schemas/ActivityStatus"
+            type: array
+            items:
+              $ref: "#/components/schemas/ActivityStatus"
+        - name: calendar_provider
+          in: query
+          schema:
+            type: boolean
+          description: Send it with any value to get `calendar_provider` for the synchronized activities
         - name: boolean_operator
           in: query
           schema:
@@ -88,12 +130,17 @@ paths:
             enum:
               - AND
               - OR
+          description: "`AND`: an activity must match all the filters. `OR`: at least one of them."
         - name: old_filter
           in: query
           schema:
             type: boolean
+          description: "`true` turns `boolean_operator` off"
         - name: sort_by
           in: query
+          description: Field and direction, for example `sort_by[end_time]=asc`
+          style: deepObject
+          explode: true
           schema:
             type: object
             additionalProperties:
@@ -116,10 +163,14 @@ paths:
                           $ref: "#/components/schemas/Activity"
                   - type: object
                     properties:
+                      links:
+                        $ref: "#/components/schemas/Links"
                       meta:
                         $ref: "#/components/schemas/Meta"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       security:
         - bearerAuth: []
     post:
@@ -133,15 +184,14 @@ paths:
               allOf:
                 - required:
                     - title
-                    - start_time
-                    - end_time
                 - $ref: "#/components/schemas/CreateOrUpdateActivity"
                 - type: object
                   properties:
                     created_by:
                       type: integer
-                    created_at:
-                      type: integer
+                      description: Author, you by default. Only portal admins can set another user, for the others the value is ignored.
+                    crm_entities:
+                      $ref: "#/components/schemas/ActivityCrmEntities"
       responses:
         "201":
           description: Created
@@ -153,6 +203,12 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The meeting from `meeting_id` was not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/ValidationError"
       security:
@@ -162,9 +218,9 @@ paths:
       tags:
         - activities
       summary: Get busy time slots
-      description: Returns busy time slots for the given users within an optional date range. Useful for scheduling and availability checks.
+      description: Returns the activities that take the time of the given users within a date range. Useful for scheduling and availability checks. Not available to external guests.
       parameters:
-        - name: userIds
+        - name: userIds[]
           in: query
           required: true
           schema:
@@ -178,12 +234,12 @@ paths:
           in: query
           schema:
             type: integer
-          description: Range start as a Unix timestamp
+          description: Range start as a Unix timestamp. The current time by default.
         - name: dateTo
           in: query
           schema:
             type: integer
-          description: Range end as a Unix timestamp
+          description: Range end as a Unix timestamp. One day from now by default.
       responses:
         "200":
           description: Successful response
@@ -191,17 +247,39 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    type: object
-                    properties:
-                      start_time:
-                        type: integer
-                      end_time:
-                        type: integer
+                properties:
+                  userActivities:
+                    type: array
+                    description: Busy time of the given users except you, one item for each user of an activity
+                    items:
+                      type: object
+                      properties:
+                        title:
+                          type: string
+                          description: Empty if the activity is not available to you
+                        priority:
+                          type: string
+                          description: Empty if the activity is not available to you
+                          example: neutral
+                        start_time:
+                          type: integer
+                        end_time:
+                          type: integer
+                        user_id:
+                          type: integer
+                        type:
+                          $ref: "#/components/schemas/ActivityType"
+                  myActivities:
+                    type: array
+                    description: Your own activities. Empty if `userIds[]` does not include your id.
+                    items:
+                      $ref: "#/components/schemas/Activity"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
   /activities/v1/activities/mass_edit:
@@ -209,15 +287,15 @@ paths:
       tags:
         - activities
       summary: Bulk edit activities
-      description: Applies the given payload to all activities matching the filter (or to an explicit list of IDs). Fields not present in the payload are left unchanged.
+      description: Applies the given payload to all activities matching the filter (or to an explicit list of IDs). Fields not present in the payload are left unchanged. Only activities in the `planned` status are changed, and those you have no right to edit are skipped. Without a filter all planned activities available to you are changed.
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/MassEditActivity"
       responses:
-        "200":
-          description: OK
+        "204":
+          $ref: "#/components/responses/NoContent"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
@@ -231,15 +309,15 @@ paths:
       tags:
         - activities
       summary: Bulk reopen activities
-      description: Sets the status of all matching activities back to `planned`. Accepts the same filter fields as bulk edit.
+      description: Sets the status of all matching `done` and `cancelled` activities back to `planned`. Accepts the same filter fields as bulk edit. Those you have no right to edit are skipped. Without a filter all such activities available to you are reopened.
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/MassActivityFilter"
       responses:
-        "200":
-          description: OK
+        "204":
+          $ref: "#/components/responses/NoContent"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
@@ -274,11 +352,17 @@ paths:
       tags:
         - activities
       summary: Update activity
+      description: Changes only the fields you send. A field with null keeps its value. If you have no right to edit the activity, only your own `reminders` are changed.
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateOrUpdateActivity"
+              allOf:
+                - $ref: "#/components/schemas/CreateOrUpdateActivity"
+                - type: object
+                  properties:
+                    crm_entities:
+                      $ref: "#/components/schemas/ActivityCrmEntitiesUpdate"
       responses:
         "200":
           description: OK
@@ -300,6 +384,7 @@ paths:
       tags:
         - activities
       summary: Delete activity by id
+      description: Moves the activity to the trash.
       responses:
         "204":
           description: No content
@@ -316,6 +401,7 @@ paths:
       tags:
         - activities
       summary: Bulk deletion activities
+      description: Moves the activities to the trash. Send `entity_ids`, or `all` to take all of them. The filters of the activities list (`status`, `type`, `responsible_id` and others) can be added to the body. Activities that you have no right to delete are skipped.
       requestBody:
         content:
           application/json:
@@ -328,6 +414,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
   /activities/v1/transfers/progress:
@@ -335,7 +423,7 @@ paths:
       tags:
         - transfers
       summary: Get transfer progress
-      description: Returns the progress of the currently running activity transfer, if any.
+      description: Returns the progress of the currently running activity transfer. If there is none, all the fields are null. Only available to portal admins.
       responses:
         "200":
           description: Successful response
@@ -344,14 +432,33 @@ paths:
               schema:
                 type: object
                 properties:
-                  total:
-                    type: integer
-                  processed:
-                    type: integer
-                  in_progress:
-                    type: boolean
+                  status:
+                    type:
+                      - string
+                      - "null"
+                    example: processing
+                    description: "`processing` while the transfer is running"
+                  total_quantity:
+                    type:
+                      - integer
+                      - "null"
+                    example: 40
+                  quantity:
+                    type:
+                      - integer
+                      - "null"
+                    example: 15
+                    description: How many are left
+                  created_at:
+                    type:
+                      - integer
+                      - "null"
+                    example: 1767225600
+                    description: Start of the transfer, Unix timestamp
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       security:
         - bearerAuth: []
   /activities/v1/transfers/quantity:
@@ -359,15 +466,19 @@ paths:
       tags:
         - transfers
       summary: Count activities to transfer
-      description: Returns how many activities would be transferred for the given selection without performing the transfer.
+      description: Returns how many activities would be transferred for the given selection without performing the transfer. Only available to portal admins.
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/UserTransfer"
       responses:
-        "200":
-          description: Successful response
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserTransferResult"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
@@ -381,14 +492,19 @@ paths:
       tags:
         - transfers
       summary: Transfer activities to another user
+      description: Replaces the user in the `planned` activities, as the responsible user and as a participant. Several new users get equal parts. The transfer runs in the background, see `GET /activities/v1/transfers/progress`. Answers 403 if another transfer is running. Only available to portal admins.
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/UserTransfer"
       responses:
-        "200":
+        "201":
           description: Transfer started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserTransferResult"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
@@ -402,9 +518,24 @@ paths:
       tags:
         - transfers
       summary: Stop the running transfer
+      description: Activities that are already transferred keep the new user. Only available to portal admins.
       responses:
         "200":
           description: Transfer stopped
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    enum:
+                      - success
+                      - no active transfer
+                    description: "`no active transfer` if there was nothing to stop"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
@@ -416,10 +547,19 @@ paths:
       tags:
         - trash
       summary: Get removed activities
-      description: Lists soft-deleted activities. Accepts the same filter query parameters as the activities list. Requires a tariff that includes the trash feature.
+      description: Lists soft-deleted activities. Accepts the same filter query parameters as the activities list, except `boolean_operator`. Requires a tariff that includes the trash feature. Only available to portal admins.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/list"
+        - name: deleted_at[0][]
+          in: query
+          schema:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+          description: Range of the removal time, two Unix timestamps
       responses:
         "200":
           description: Successful response
@@ -432,22 +572,26 @@ paths:
                       data:
                         type: array
                         items:
-                          $ref: "#/components/schemas/Activity"
+                          $ref: "#/components/schemas/RemovedActivity"
                   - type: object
                     properties:
+                      links:
+                        $ref: "#/components/schemas/Links"
                       meta:
                         $ref: "#/components/schemas/Meta"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/TrashNotAvailable"
       security:
         - bearerAuth: []
     delete:
       tags:
         - trash
       summary: Permanently delete removed activities
-      description: Permanently removes soft-deleted activities matching the filter (or an explicit list of IDs).
+      description: Permanently removes soft-deleted activities matching the filter (or an explicit list of IDs), together with their files. Requires a tariff that includes the trash feature.
       requestBody:
         content:
           application/json:
@@ -460,6 +604,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
   /activities/v1/trash/activities/{activityId}:
@@ -469,19 +615,22 @@ paths:
       tags:
         - trash
       summary: Show a removed activity
+      description: Requires a tariff that includes the trash feature. Only available to portal admins.
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Activity"
+                $ref: "#/components/schemas/RemovedActivity"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/TrashNotAvailable"
       security:
         - bearerAuth: []
   /activities/v1/trash/activities/restore:
@@ -489,19 +638,21 @@ paths:
       tags:
         - trash
       summary: Restore removed activities
-      description: Restores soft-deleted activities matching the filter (or an explicit list of IDs).
+      description: Restores soft-deleted activities matching the filter (or an explicit list of IDs). Requires a tariff that includes the trash feature.
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/TrashActivityFilter"
       responses:
-        "200":
-          description: OK
+        "204":
+          description: No content
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
       security:
         - bearerAuth: []
 components:
@@ -537,10 +688,13 @@ components:
       content:
         application/json:
           schema:
-            type: object
-            properties:
-              message:
-                type: string
+            $ref: "#/components/schemas/Error"
+    TrashNotAvailable:
+      description: The trash is not included in your tariff
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     ValidationError:
       description: Validation error response
       content:
@@ -584,19 +738,57 @@ components:
       required: false
       schema:
         type: integer
-        default: 20
+        default: 10
+        minimum: 1
+        maximum: 100
       example: 10
   schemas:
+    Error:
+      type: object
+      properties:
+        errors:
+          type: object
+          properties:
+            text:
+              type: array
+              items:
+                type: string
+              example: ["No resource was found"]
+        status:
+          type: boolean
+          example: true
+    Links:
+      type: object
+      properties:
+        first:
+          type: string
+          example: "https://domain.uspacy.ua/activities/v1/activities?page=1"
+        last:
+          type: string
+          example: "https://domain.uspacy.ua/activities/v1/activities?page=3"
+        prev:
+          type:
+            - string
+            - "null"
+          example: null
+        next:
+          type:
+            - string
+            - "null"
+          example: "https://domain.uspacy.ua/activities/v1/activities?page=2"
     Meta:
       type: object
       properties:
-        currentPage:
+        current_page:
           type: integer
           example: 1
         from:
-          type: integer
+          type:
+            - integer
+            - "null"
+          description: Null if the page is empty, like `to`
           example: 1
-        lastPage:
+        last_page:
           type: integer
           example: 1
         links:
@@ -605,7 +797,9 @@ components:
             type: object
             properties:
               url:
-                type: string
+                type:
+                  - string
+                  - "null"
                 example: null
               label:
                 type: string
@@ -615,12 +809,14 @@ components:
                 example: false
         path:
           type: string
-          example: "https://domain.uspacy.ua/groups/v1/groups"
-        perPage:
+          example: "https://domain.uspacy.ua/activities/v1/activities"
+        per_page:
           type: integer
-          example: 20
+          example: 10
         to:
-          type: integer
+          type:
+            - integer
+            - "null"
           example: 2
         total:
           type: integer
@@ -634,7 +830,7 @@ components:
     ActivityType:
       type: string
       enum:
-        - activity
+        - task
         - call
         - meeting
         - chat
@@ -649,6 +845,7 @@ components:
         - veryHigh
     ActivityCrmEntities:
       type: object
+      description: "Linked CRM items by entity code: `leads`, `deals`, `contacts`, `companies`, `tasks` or the code of a custom entity"
       additionalProperties:
         type: array
         items:
@@ -664,10 +861,220 @@ components:
               type: string
             owner:
               type: integer
+              description: Id of the user responsible for the item
+    ActivityCrmEntitiesUpdate:
+      type: object
+      description: Linked CRM items by entity code. The list you send replaces the items of this entity, an empty list removes them. Entities that you do not send are not changed.
+      additionalProperties:
+        type:
+          - array
+          - "null"
+        items:
+          type: object
+          required:
+            - id
+          properties:
+            id:
+              type: integer
+            title:
+              type:
+                - string
+                - "null"
+              description: Required to link the item, like `owner`
+            owner:
+              type:
+                - integer
+                - "null"
+            noAccess:
+              type:
+                - boolean
+                - "null"
+              description: Send back the items that have `noAccess` in the answer as they are to keep them
+    ActivityLinkedCrmEntities:
+      type: object
+      description: Linked CRM items by entity code. Absent if there are none.
+      additionalProperties:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: integer
+            title:
+              type: string
+            owner:
+              type: integer
+              description: Id of the user responsible for the item
+            table_name:
+              type: string
+              example: deals
+              description: Entity code
+            noAccess:
+              type: boolean
+              description: "`true` if the item is not available to you. Then `title` and `owner` are absent."
+    ActivityReminderRequest:
+      type: object
+      description: Set either `time_before` or `date_start`
+      properties:
+        time_before:
+          type:
+            - integer
+            - "null"
+          example: 900
+          description: How many seconds before `start_time` to remind. Works only for an activity that has not started yet.
+        date_start:
+          type:
+            - string
+            - "null"
+          example: "25.01.2027"
+          description: Date of the reminder, `dd.mm.yyyy`. Used if there is no `time_before`.
+        hour_start:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 86399
+          example: 32400
+          description: Time of the reminder on `date_start`, in seconds from midnight
+        timezone_offset:
+          type:
+            - integer
+            - "null"
+          example: 2
+          description: Your offset from UTC in hours, for `date_start` and `hour_start`. 0 by default.
+        letter:
+          type:
+            - boolean
+            - "null"
+          description: Remind by email. `false` by default.
+        notification:
+          type:
+            - boolean
+            - "null"
+          description: Remind by a notification. `true` by default.
+    ActivityReminder:
+      type: object
+      properties:
+        scheduled_at:
+          type: integer
+          example: 1800862200
+          description: When the reminder is sent, Unix timestamp
+        time_before:
+          type:
+            - integer
+            - "null"
+          example: 900
+          description: In seconds
+        date_start:
+          type:
+            - integer
+            - "null"
+          example: null
+          description: Unix timestamp
+        hour_start:
+          type:
+            - integer
+            - "null"
+          example: null
+        timezone_offset:
+          type:
+            - integer
+            - "null"
+          example: 2
+        letter:
+          type: boolean
+        notification:
+          type: boolean
+    ActivityFile:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 15
+        entityType:
+          type: string
+          example: activities
+        entityId:
+          type: string
+          example: "45"
+          description: Activity id
+        uploadId:
+          type: string
+          format: uuid
+          example: 369c4620-adee-4526-a0d8-a1db20bcf5b2
+        creatorId:
+          type: integer
+          example: 7
+        originalFilename:
+          type: string
+          example: sample.jpg
+        lastModified:
+          type: integer
+          example: 1664629542
+          description: Unix timestamp
+        size:
+          type: integer
+          example: 123456
+          description: Size in bytes
+        url:
+          type: string
+          example: https://domain.uspacy.ua/files/v1/f/example
+        width:
+          type:
+            - integer
+            - "null"
+          example: 640
+          description: Width of an image or a video in pixels
+        height:
+          type:
+            - integer
+            - "null"
+          example: 480
+          description: Height of an image or a video in pixels
+    ActivityMeeting:
+      type: object
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+          example: https://meet.google.com/abc-defg-hij
+        meet_id:
+          type:
+            - string
+            - "null"
+          example: abc-defg-hij
+        recording_url:
+          type:
+            - string
+            - "null"
+        transcription:
+          type:
+            - string
+            - "null"
+        summary:
+          type:
+            - string
+            - "null"
+        provider:
+          type: string
+          enum:
+            - google
+            - zoom
+        user_id:
+          type: integer
+        activity_id:
+          type: integer
+        integration_id:
+          type:
+            - integer
+            - "null"
     Activity:
       type: object
       properties:
         id:
+          type: integer
+        created_by:
           type: integer
         title:
           type: string
@@ -678,7 +1085,10 @@ components:
         priority:
           $ref: "#/components/schemas/ActivityPriority"
         description:
-          type: string
+          type:
+            - string
+            - "null"
+          description: May contain HTML. The answers to `POST` and `PATCH` return it without tags.
         start_time:
           type: integer
         end_time:
@@ -686,15 +1096,30 @@ components:
         responsible_id:
           type: integer
         company_id:
-          type: integer
+          type:
+            - integer
+            - "null"
         created_at:
           type: integer
         updated_at:
           type: integer
+        changed_by:
+          type:
+            - integer
+            - "null"
+          description: User who changed the activity last
+        color:
+          type: string
+          description: Empty if it is not set
+        crm_id:
+          type:
+            - integer
+            - "null"
         closed_by:
           type:
             - integer
             - "null"
+          description: User who set the status to `done` or `cancelled` last
         first_closed_by:
           type:
             - integer
@@ -711,35 +1136,104 @@ components:
           type: array
           items:
             type: integer
+          description: May be absent if there are none
         crm_entities:
-          $ref: "#/components/schemas/ActivityCrmEntities"
+          $ref: "#/components/schemas/ActivityLinkedCrmEntities"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityFile"
+          description: Absent if there are no files, and in the lists
+        reminders:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityReminder"
+          description: Your own reminders that are not sent yet. Absent in the lists.
+        meeting:
+          description: The online meeting of the activity, null if there is none. May be absent in the answers to `POST` and `PATCH`. The list of activities returns only its `id` and `recording_url`.
+          oneOf:
+            - $ref: "#/components/schemas/ActivityMeeting"
+            - type: "null"
+        calendar_provider:
+          type: string
+          example: google
+          description: The calendar that the activity is synchronized with. Absent if there is none. The list returns it only for a request with `calendar_provider`.
+        old_responsible:
+          type: integer
+          description: The previous responsible user. Present only in the answer to `PATCH` that changed `responsible_id`.
+    RemovedActivity:
+      allOf:
+        - $ref: "#/components/schemas/Activity"
+        - type: object
+          properties:
+            deleted_at:
+              type:
+                - integer
+                - "null"
+              example: 1767225600
+              description: When the activity was removed, Unix timestamp. Null if it is not in the trash.
     CreateOrUpdateActivity:
       type: object
       properties:
         title:
           type: string
+          maxLength: 1024
         type:
           $ref: "#/components/schemas/ActivityType"
+          description: "`task` by default"
         status:
           $ref: "#/components/schemas/ActivityStatus"
+          description: "`planned` by default"
         priority:
           $ref: "#/components/schemas/ActivityPriority"
+          description: "`neutral` by default"
         description:
-          type: string
+          type:
+            - string
+            - "null"
         start_time:
           type: integer
+          description: Unix timestamp. For a new activity, the current time rounded up to 5 minutes by default.
         end_time:
           type: integer
+          description: Unix timestamp. For a new activity, 15 minutes after `start_time` by default.
         responsible_id:
           type: integer
+          minimum: 1
+          description: You by default
         company_id:
-          type: integer
+          type:
+            - integer
+            - "null"
+          minimum: 1
         participants:
           type: array
           items:
             type: integer
-        crm_entities:
-          $ref: "#/components/schemas/ActivityCrmEntities"
+          description: In an update, replaces the participants, an empty list removes them
+        color:
+          type:
+            - string
+            - "null"
+        file_ids:
+          type:
+            - array
+            - "null"
+          items:
+            type: integer
+          description: Ids of uploaded files. In an update, replaces the files of the activity, an empty list removes them.
+        reminders:
+          type:
+            - array
+            - "null"
+          items:
+            $ref: "#/components/schemas/ActivityReminderRequest"
+          description: Your own reminders. In an update, replaces your reminders, an empty list removes them. How many of them are saved depends on the tariff.
+        meeting_id:
+          type:
+            - integer
+            - "null"
+          description: Id of an online meeting to link. Neither the meeting nor the activity may be linked already, otherwise the answer is 403.
     MassActionActivity:
       oneOf:
         - type: object
@@ -748,7 +1242,7 @@ components:
           properties:
             all:
               type: boolean
-              default: true
+              example: true
             except_ids:
               type: array
               items:
@@ -763,7 +1257,7 @@ components:
                 type: integer
     MassActivityFilter:
       type: object
-      description: Selection filter shared by bulk operations. Provide `id`/`except_ids`/`all` to pick records, plus optional matching fields.
+      description: Selection filter shared by bulk operations. Provide `id`/`except_ids`/`all` to pick records, plus optional matching fields. If both `responsible_id` and `created_by` are sent, it is enough to match one of them.
       properties:
         id:
           type: array
@@ -775,10 +1269,13 @@ components:
             type: integer
         all:
           type: boolean
+          description: "`true` takes all activities. Then only `except_ids` is applied from the filter."
         q:
           type: string
+          description: Search by id and by a part of the title or the description
         title:
           type: string
+          description: A part of the title. Ignored if `q` is sent.
         responsible_id:
           type: integer
         created_by:
@@ -791,8 +1288,10 @@ components:
           $ref: "#/components/schemas/ActivityPriority"
         start_time:
           type: integer
+          description: Exact start time, Unix timestamp
         end_time:
           type: integer
+          description: Exact end time, Unix timestamp. Works only with `boolean_operator`.
         boolean_operator:
           type: string
           enum:
@@ -839,10 +1338,60 @@ components:
                   $ref: "#/components/schemas/ActivityCrmEntities"
             settings:
               type: object
-              additionalProperties: true
+              description: How to apply the fields of `payload`. Without it the new value replaces the old one.
+              properties:
+                title:
+                  $ref: "#/components/schemas/MassEditTextSettings"
+                description:
+                  $ref: "#/components/schemas/MassEditTextSettings"
+                participants:
+                  type: object
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - add_value
+                        - replace_value
+                      description: "`add_value` adds the users from `payload.participants` to the current ones. `replace_value` removes them and adds the users from `values`."
+                    values:
+                      type: array
+                      items:
+                        type: integer
+                      description: New participants for `replace_value`
+                crm_entities:
+                  type: object
+                  description: Action for the items from `payload.crm_entities`, by entity code
+                  additionalProperties:
+                    type: object
+                    required:
+                      - action
+                    properties:
+                      action:
+                        type: string
+                        enum:
+                          - add_value
+                          - replace_value
+                          - remove_value
+                  example:
+                    deals:
+                      action: add_value
+    MassEditTextSettings:
+      type: object
+      description: Adds the new text to the current one. Both fields are needed.
+      properties:
+        action:
+          type: string
+          enum:
+            - add_value
+        position:
+          type: string
+          enum:
+            - before
+            - after
+          description: Where to put the new text
     TrashActivityFilter:
       type: object
-      description: Selection filter for trash restore / full-removal operations.
+      description: Selection filter for trash restore / full-removal operations. Send `all` or at least one other field. An activity must match all the fields, but only one of `responsible_id`, `created_by` and `participants` if several of them are sent.
       properties:
         id:
           type: array
@@ -852,8 +1401,10 @@ components:
           type: array
           items:
             type: integer
+          description: Works only with `all`
         all:
           type: boolean
+          description: Take all removed activities that match the other fields
         type:
           type: array
           items:
@@ -870,10 +1421,6 @@ components:
           type: array
           items:
             type: integer
-        company_id:
-          type: array
-          items:
-            type: integer
         participants:
           type: array
           items:
@@ -881,11 +1428,13 @@ components:
         start_time:
           type: array
           items:
-            type: integer
-        end_time:
-          type: array
-          items:
-            type: integer
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+          description: Ranges of the start time, pairs of Unix timestamps
+          example: [[1767225600, 1767312000]]
         created_by:
           type: array
           items:
@@ -903,13 +1452,57 @@ components:
           description: Target users. Required unless responsible_users or participants_users is provided.
           items:
             type: integer
+          example: [12, 15]
         responsible_users:
           type: array
+          description: Users who get the activities where `old_user_id` is the responsible user. Ignored if `new_user_ids` is sent.
           items:
             type: integer
         participants_users:
           type: array
+          description: Users who get the activities where `old_user_id` is a participant. Ignored if `new_user_ids` is sent.
           items:
             type: integer
         calendar_sync:
           type: boolean
+          default: true
+          description: Also stop the calendar synchronization of `old_user_id`
+    UserTransferResult:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 40
+          description: Number of activities to transfer. An activity where the user is both the responsible user and a participant is counted twice.
+        onlyQuantity:
+          type: boolean
+          description: true for `POST /activities/v1/transfers/quantity`
+        old_user_id:
+          type: integer
+          example: 7
+        new_user_ids:
+          type:
+            - array
+            - "null"
+          items:
+            type: integer
+          example: [12, 15]
+        responsible_users:
+          type:
+            - array
+            - "null"
+          description: The same as `new_user_ids` if they were sent, like `participants_users`
+          items:
+            type: integer
+          example: [12, 15]
+        participants_users:
+          type:
+            - array
+            - "null"
+          items:
+            type: integer
+          example: [12, 15]
+        calendar_sync:
+          type:
+            - boolean
+            - "null"
