@@ -482,7 +482,7 @@ components:
           format: int64
       required: true
   schemas:
-    FileInfoDto:
+    BaseFileInfoDto:
       type: object
       properties:
         id:
@@ -496,6 +496,7 @@ components:
         entityId:
           type:
           - string
+          - integer
           - 'null'
           example: '1'
           description: Null if the file is not attached to an entity yet. In the answer
@@ -530,11 +531,6 @@ components:
           format: int64
           example: 123456
           description: Size in bytes
-        url:
-          type: string
-          example: https://domain.uspacy.ua/files/v1/f/example
-          description: Link to the file. The link is temporary, request the file info
-            again to get a new one.
         downloadUrl:
           type: string
           example: "/files/v1/files/1/url"
@@ -552,9 +548,19 @@ components:
           - 'null'
           example: 480
           description: Height of an image or a video in pixels
+    FileInfoDto:
+      allOf:
+      - "$ref": "#/components/schemas/BaseFileInfoDto"
+      - type: object
+        properties:
+          url:
+            type: string
+            example: https://domain.uspacy.ua/files/v1/f/example
+            description: Link to the file. The link is temporary, request the file info
+              again to get a new one.
     SavedFileInfoDto:
       allOf:
-      - "$ref": "#/components/schemas/FileInfoDto"
+      - "$ref": "#/components/schemas/BaseFileInfoDto"
       - type: object
         properties:
           url:
