@@ -18,7 +18,8 @@ paths:
   "/history/v1/{service}/{entity_table_name}/{id}":
     get:
       summary: Get history for a specific service and entity
-      description: Returns the history of changes for the given service and entity.
+      description: Returns the history of a task or a CRM record, the newest records first.
+        For an entity without history, `data` is null and `meta.total` is 0.
       parameters:
       - name: service
         in: path
@@ -26,12 +27,17 @@ paths:
         description: The name of the service
         schema:
           type: string
+          enum:
+          - tasks
+          - crm
       - name: entity_table_name
         in: path
         required: true
-        description: The name of the entity table
+        description: "`task` for the `tasks` service. For `crm`, the entity code: `leads`,
+          `deals`, `contacts`, `companies` or the code of a smart object."
         schema:
           type: string
+        example: task
       - name: id
         in: path
         required: true
@@ -48,16 +54,10 @@ paths:
       - name: list
         in: query
         required: false
-        description: Filter for listing items
+        description: Number of records per page
         schema:
-          type: string
-          default: all
-      - name: action
-        in: query
-        required: false
-        description: The type of action performed
-        schema:
-          type: string
+          type: integer
+          default: 100
       responses:
         '200':
           description: Successfully retrieved history
@@ -66,131 +66,92 @@ paths:
               schema:
                 type: object
                 properties:
+                  status:
+                    type: boolean
+                    example: true
+                  meta:
+                    "$ref": "#/components/schemas/HistoryMeta"
+                  message:
+                    type: string
+                    example: OK
+                  error:
+                    type: "null"
                   data:
-                    type: array
+                    type:
+                    - array
+                    - "null"
                     items:
-                      type: object
-                      properties:
-                        changed_by:
-                          type: string
-                          example: '3'
-                        changed_at:
-                          type: string
-                          example: '1723721790'
-                        items:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              field_id:
-                                type: string
-                                example: comment
-                              action:
-                                type: string
-                                example: create
-                              from:
-                                type: object
-                                properties:
-                                  value:
-                                    type: string
-                                    example: ''
-                                  display_value:
-                                    type: string
-                                    example: ''
-                              to:
-                                type: object
-                                properties:
-                                  value:
-                                    type: string
-                                    example: '1724778698'
-                                  display_value:
-                                    type: string
-                                    example: New Value
+                      "$ref": "#/components/schemas/HistoryRecord"
               example:
+                status: true
+                meta:
+                  currentPage: 1
+                  from: 1
+                  lastPage: 1
+                  perPage: 100
+                  to: 4
+                  total: 4
+                message: OK
+                error:
                 data:
-                - changed_by: '3'
-                  changed_at: '1723721790'
+                - changed_by: 3
+                  changed_at: 1723721890
+                  contributor: ''
+                  contributor_id: ''
+                  contributor_execution_id: ''
                   items:
-                  - field_id: comment
-                    action: create
+                  - field_id: ''
+                    action: view
                     from:
-                      value: ''
-                      display_value: ''
+                      value:
+                      display_value:
                     to:
-                      value: ''
-                      display_value: Get feedback
-                  - field_id: parentId
-                    action: update
-                    from:
-                      value: ''
-                      display_value: ''
-                    to:
-                      value: '25'
-                      display_value: Test notification 2
-                  - field_id: status
-                    action: update
-                    from:
-                      value: inWork
-                      display_value: ''
-                    to:
-                      value: onControl
-                      display_value: ''
-                  - field_id: deadline
-                    action: update
-                    from:
-                      value: '1724519498'
-                      display_value: ''
-                    to:
-                      value: '1724778698'
-                      display_value: ''
-                - changed_by: '13'
-                  changed_at: '1723721800'
-                  items:
-                  - field_id: comment
-                    action: create
-                    from:
-                      value: ''
-                      display_value: ''
-                    to:
-                      value: ''
-                      display_value: New comment
-                - changed_by: '22'
-                  changed_at: '1723721790'
-                  items:
-                  - field_id: parentId
-                    action: update
-                    from:
-                      value: ''
-                      display_value: ''
-                    to:
-                      value: '25'
-                      display_value: Test notification 2
-                - changed_by: '45'
-                  changed_at: '1723721790'
+                      value:
+                      display_value:
+                - changed_by: 1
+                  changed_at: 1723721850
+                  contributor: processes
+                  contributor_id: '123'
+                  contributor_execution_id: '18575'
                   items:
                   - field_id: status
                     action: update
                     from:
                       value: inWork
-                      display_value: ''
+                      display_value: inWork
                     to:
-                      value: onControl
-                      display_value: ''
-                - changed_by: '10'
-                  changed_at: '1723721790'
+                      value: inControl
+                      display_value: inControl
+                - changed_by: 3
+                  changed_at: 1723721800
+                  contributor: ''
+                  contributor_id: ''
+                  contributor_execution_id: ''
                   items:
                   - field_id: deadline
                     action: update
                     from:
-                      value: '1724519498'
+                      value: 1724519498
+                      display_value: '2024-08-24 17:11:38'
+                    to:
+                      value: 1724778698
+                      display_value: '2024-08-27 17:11:38'
+                - changed_by: 3
+                  changed_at: 1723721790
+                  contributor: ''
+                  contributor_id: ''
+                  contributor_execution_id: ''
+                  items:
+                  - field_id: ''
+                    action: create
+                    from:
+                      value: ''
                       display_value: ''
                     to:
-                      value: '1724778698'
-                      display_value: ''
-        '422':
-          description: Invalid input parameters
-        '404':
-          description: Entity not found
+                      value: Prepare the report
+                      display_value: Prepare the report
+        '403':
+          "$ref": "#/components/responses/HistoryForbidden"
       tags:
       - history
       security:
@@ -201,3 +162,116 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  responses:
+    HistoryForbidden:
+      description: The access token is missing or invalid
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status:
+                type: boolean
+                example: false
+              meta:
+                "$ref": "#/components/schemas/HistoryMeta"
+              message:
+                type: string
+                example: Access Forbidden
+              error:
+                description: A list of messages. A single string, without the other fields,
+                  if the `Authorization` header is not a Bearer token.
+                type:
+                - array
+                - string
+                items:
+                  type: string
+                example:
+                - You should provide token
+              data:
+                type: "null"
+  schemas:
+    HistoryMeta:
+      type: object
+      properties:
+        currentPage:
+          type: integer
+          example: 1
+        from:
+          type: integer
+          example: 1
+        lastPage:
+          type: integer
+          example: 1
+        perPage:
+          type: integer
+          example: 100
+        to:
+          type: integer
+          example: 4
+        total:
+          type: integer
+          example: 4
+    HistoryRecord:
+      type: object
+      properties:
+        changed_by:
+          type: integer
+          description: Id of the user who made the change
+          example: 3
+        changed_at:
+          type: integer
+          description: Unix timestamp
+          example: 1723721790
+        contributor:
+          type: string
+          description: The kind of automation that made the change, for example `processes`.
+            Empty if a user made it.
+          example: processes
+        contributor_id:
+          type: string
+          description: Id of the automation
+          example: '123'
+        contributor_execution_id:
+          type: string
+          description: Id of the automation run
+          example: '18575'
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              field_id:
+                type: string
+                description: Code of the changed field. Empty for actions other than `update`.
+                example: status
+              action:
+                type: string
+                description: "`create`, `update`, `delete`, `view` or another action on the
+                  entity"
+                example: update
+              from:
+                "$ref": "#/components/schemas/HistoryValue"
+              to:
+                "$ref": "#/components/schemas/HistoryValue"
+    HistoryValue:
+      type: object
+      properties:
+        value:
+          description: The value of the field. Its type depends on the field. For a new entity,
+            `to` has its title.
+          type:
+          - string
+          - number
+          - boolean
+          - array
+          - object
+          - "null"
+          items: {}
+          example: inWork
+        display_value:
+          description: The value as text. Dates look like `2024-08-24 17:11:38`.
+          type:
+          - string
+          - "null"
+          example: inWork
