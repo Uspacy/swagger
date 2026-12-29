@@ -18,7 +18,8 @@ paths:
   "/files/v1/files":
     get:
       summary: Lists the file info
-      description: Lists the file info
+      description: Lists the files attached to one entity, the newest first. The list
+        is empty if there are none.
       tags:
       - filesService
       parameters:
@@ -38,11 +39,18 @@ paths:
                       "$ref": "#/components/schemas/FileInfoDto"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     post:
       summary: Upload one or more files
-      description: Upload one or more files
+      description: |
+        Upload one or more files and attach them to an entity. The current user becomes the creator of the files.
+
+        If the entity does not exist yet, omit `entityId`. All files of one request get the same `uploadId`; use it to attach them later with `PATCH /files/v1/files/{fileId}`.
       tags:
       - filesService
       requestBody:
@@ -57,19 +65,27 @@ paths:
           content:
             application/json:
               schema:
+                type: object
                 properties:
                   data:
                     type: array
                     items:
-                      "$ref": "#/components/schemas/FileInfoDto"
+                      "$ref": "#/components/schemas/SavedFileInfoDto"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '413':
+          "$ref": "#/components/responses/FileTooLarge"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/files/v1/files?uploadId":
     get:
       summary: Lists the file info
-      description: Lists the file info
+      description: Lists the files uploaded together. The list is empty if there are
+        none.
       tags:
       - filesService
       parameters:
@@ -97,12 +113,17 @@ paths:
                       "$ref": "#/components/schemas/FileInfoDto"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/files/v1/files?entityIds[]":
     get:
       summary: Lists the file info
-      description: Lists the file info
+      description: Lists the files attached to several entities, grouped by entity.
+        The files of each entity go from the newest to the oldest.
       tags:
       - filesService
       parameters:
@@ -118,19 +139,45 @@ paths:
                 properties:
                   data:
                     type: object
-                    properties:
-                      entityId:
-                        type: array
-                        items:
-                          "$ref": "#/components/schemas/FileInfoDto"
+                    description: The keys are entity ids. Entities without files are
+                      left out. An empty array if there are no files at all.
+                    additionalProperties:
+                      type: array
+                      items:
+                        "$ref": "#/components/schemas/FileInfoDto"
+              example:
+                data:
+                  '123':
+                  - id: 15
+                    entityType: post
+                    entityId: '123'
+                    uploadId: 369c4620-adee-4526-a0d8-a1db20bcf5b2
+                    ownerId: null
+                    creatorId: 7
+                    originalFilename: sample.jpg
+                    lastModified: 1664629542
+                    size: 123456
+                    url: https://domain.uspacy.ua/files/v1/f/example
+                    downloadUrl: "/files/v1/files/15/url"
+                    width: 640
+                    height: 480
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/files/v1/files/{fileId}":
     patch:
       summary: Update file by id
-      description: Update the `entity_id` for one file
+      description: |
+        Attach one file, or the files of an upload group, to an entity with the given `entityId`. The entity type does not change.
+
+        With the UUID of an upload group, updates only its files which have the given `entityType` and are not attached to an entity yet.
+
+        Files can be updated by the user who uploaded them and by administrators. Files the current user cannot update are skipped, and the answer does not contain them.
       tags:
       - filesService
       parameters:
@@ -150,28 +197,51 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - entityId
               properties:
                 entityId:
                   type: integer
                   format: int64
+                  example: 123
+                entityType:
+                  allOf:
+                  - "$ref": "#/components/schemas/EntityTypes"
+                  description: Entity type the files were uploaded with. Required if
+                    `fileId` is the UUID of an upload group, otherwise ignored.
       responses:
         '200':
           description: Successful response
           content:
             application/json:
               schema:
+                type: object
                 properties:
                   data:
                     type: array
                     items:
-                      "$ref": "#/components/schemas/FileInfoDto"
+                      "$ref": "#/components/schemas/SavedFileInfoDto"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          description: "`entityId` is missing, or `entityType` is missing for an upload
+            group. In the second case the answer has `message` instead of `status`."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - "$ref": "#/components/schemas/ValidationErrorDto"
+                - "$ref": "#/components/schemas/ValidationErrorWithMessageDto"
       security:
       - bearerAuth: []
     delete:
       summary: Delete file by id
-      description: Removes the uploaded file and info about it
+      description: Removes the uploaded file and info about it. Available to the user
+        who uploaded the file and to administrators.
       tags:
       - filesService
       parameters:
@@ -187,53 +257,19 @@ paths:
           description: No content
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/FileForbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/files/v1/files?entityType&entityId":
-    patch:
-      summary: Update files by entity
-      description: |
-        Update the `entity_id` for a group of files determined by `entityType` and `entityId`
-
-        It's okay to specify the parameters in the request body instead of query.
-
-        At the moment this is used internally to bind earlier uploaded files to an entity
-      tags:
-      - filesService
-      parameters:
-      - "$ref": "#/components/parameters/entityType"
-      - "$ref": "#/components/parameters/entityId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                entityId:
-                  type: integer
-                  format: int64
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                properties:
-                  data:
-                    type: array
-                    items:
-                      "$ref": "#/components/schemas/FileInfoDto"
-        '401':
-          "$ref": "#/components/responses/UnauthorizedError"
-      security:
-      - bearerAuth: []
     delete:
       summary: Delete files by entity
       description: |
         Removes the multiple files bound to the entity
 
-        At the moment this is used internally to sync of files removal with posts
+        A user removes only the files they uploaded, an administrator removes all of them. Returns 403 if the current user can remove none of them, and 404 if the entity has never had files.
       tags:
       - filesService
       parameters:
@@ -244,13 +280,20 @@ paths:
           description: No content
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/files/v1/files/mass_edit":
     patch:
       summary: Bulk update files
-      description: Updates the entity binding (and/or creator) of multiple files at
-        once.
+      description: Updates the entity binding of multiple files at once. Available
+        to the user who uploaded the files and to administrators. If the current user
+        cannot update one of the files, none of them is updated.
       tags:
       - filesService
       requestBody:
@@ -264,28 +307,46 @@ paths:
               properties:
                 ids:
                   type: array
+                  minItems: 1
                   items:
                     type: integer
                     format: int64
+                  description: Ids of the files. Ids of files that do not exist are
+                    skipped.
                 entity_type:
-                  type: string
+                  type:
+                  - string
+                  - 'null'
+                  description: New entity type. Does not change if omitted or null.
+                  example: post
                 entity_id:
-                  type: integer
-                creator_id:
-                  type: integer
+                  type:
+                  - integer
+                  - 'null'
+                  description: New entity ID. Does not change if omitted or null.
+                  example: 123
       responses:
         '200':
           description: Successful response
           content:
             application/json:
               schema:
+                type: object
                 properties:
                   data:
                     type: array
                     items:
-                      "$ref": "#/components/schemas/FileInfoDto"
+                      "$ref": "#/components/schemas/SavedFileInfoDto"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/FileForbidden"
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ValidationErrorWithMessageDto"
       security:
       - bearerAuth: []
   "/files/v1/totals/size":
@@ -314,6 +375,8 @@ paths:
                         description: Allowed size for the tariff in bytes
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
       security:
       - bearerAuth: []
 components:
@@ -324,13 +387,78 @@ components:
       bearerFormat: JWT
   responses:
     UnauthorizedError:
-      description: Access token is missing or invalid
+      description: The access token is missing, invalid, expired or revoked
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - title: The access token is missing, invalid or expired
+              type: object
+              properties:
+                error:
+                  type: string
+                  example: Unauthorized.
+            - title: The access token is revoked, or a refresh token is sent instead
+                of it
+              allOf:
+              - "$ref": "#/components/schemas/ErrorDto"
+    Forbidden:
+      description: The user has no access
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/ErrorDto"
+    FileForbidden:
+      description: 'The user cannot change the file. Send the header `Accept: application/json`
+        to get the answer in JSON.'
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - title: The user cannot change the file
+              type: object
+              properties:
+                message:
+                  type: string
+                  example: This action is unauthorized.
+            - title: The user is blocked
+              allOf:
+              - "$ref": "#/components/schemas/ErrorDto"
+    NotFound:
+      description: No files were found
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/ErrorDto"
+    FileTooLarge:
+      description: A file or the whole request is too large. Nothing is uploaded.
+      content:
+        application/json:
+          schema:
+            allOf:
+            - "$ref": "#/components/schemas/ErrorDto"
+            - type: object
+              properties:
+                code:
+                  type: string
+                  example: file_too_large
+                maxBytes:
+                  type: integer
+                  format: int64
+                  description: The largest size of one file in bytes
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/ValidationErrorDto"
   parameters:
     entityType:
       in: query
       name: entityType
       schema:
         "$ref": "#/components/schemas/EntityTypes"
+      required: true
       description: Entity type name
     entityId:
       in: query
@@ -342,7 +470,7 @@ components:
       description: Entity ID
     entityIds:
       in: query
-      name: entityIds
+      name: entityIds[]
       description: 'Use this parameter instead of `entityId` to list files for multiple
         entities at once. The response differs in this case.
 
@@ -366,13 +494,29 @@ components:
           - "$ref": "#/components/schemas/EntityTypes"
           - example: post
         entityId:
-          type: integer
-          format: int64
-          example: 1
+          type:
+          - string
+          - 'null'
+          example: '1'
+          description: Null if the file is not attached to an entity yet. In the answer
+            to `PATCH /files/v1/files/{fileId}` it has the same type as in the request.
         uploadId:
           type: string
           format: uuid
           example: 369c4620-adee-4526-a0d8-a1db20bcf5b2
+          description: The same for all files uploaded in one request
+        ownerId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          example: null
+          description: Null for files attached to entities
+        creatorId:
+          type: integer
+          format: int64
+          example: 7
+          description: Id of the user who uploaded the file
         originalFilename:
           type: string
           example: sample.jpg
@@ -380,13 +524,47 @@ components:
           type: integer
           format: int64
           example: 1664629542
+          description: Upload time as a Unix timestamp
         size:
           type: integer
           format: int64
           example: 123456
+          description: Size in bytes
         url:
           type: string
-          example: https://aws.s3.amazonaws.com/my-bucket/61/dd/61ddc0045c05ba7537b63e63184b9203.jpg
+          example: https://domain.uspacy.ua/files/v1/f/example
+          description: Link to the file. The link is temporary, request the file info
+            again to get a new one.
+        downloadUrl:
+          type: string
+          example: "/files/v1/files/1/url"
+          description: Path that redirects to the file. It does not change, and it needs
+            the access token.
+        width:
+          type:
+          - integer
+          - 'null'
+          example: 640
+          description: Width of an image or a video in pixels
+        height:
+          type:
+          - integer
+          - 'null'
+          example: 480
+          description: Height of an image or a video in pixels
+    SavedFileInfoDto:
+      allOf:
+      - "$ref": "#/components/schemas/FileInfoDto"
+      - type: object
+        properties:
+          url:
+            type: string
+            example: https://aws.s3.amazonaws.com/my-bucket/61/dd/61ddc0045c05ba7537b63e63184b9203.jpg
+            description: Permanent address of the file. To open the file, use `signedUrl`.
+          signedUrl:
+            type: string
+            example: https://domain.uspacy.ua/files/v1/f/example
+            description: Temporary link to the file
     UploadContainer:
       type: object
       properties:
@@ -396,21 +574,66 @@ components:
             type: string
             format: binary
         entityType:
-          "$ref": "#/components/schemas/UploadEntityTypes"
+          "$ref": "#/components/schemas/EntityTypes"
         entityId:
           type: integer
           format: int64
+          description: Omit it if the entity does not exist yet
+        uploadId:
+          type: string
+          format: uuid
+          description: The `uploadId` of an earlier upload, to add the files to the
+            same upload group
+        fileName:
+          type: string
+          description: Name for the file, without an extension. By default the file
+            keeps its own name. If there are several files, all of them get this name.
       required:
       - files
       - entityType
+    ErrorDto:
+      type: object
+      properties:
+        errors:
+          type: object
+          properties:
+            text:
+              type: array
+              items:
+                type: string
+              example:
+              - Error message
+        status:
+          type: boolean
+          example: true
+    ValidationErrorDto:
+      type: object
+      properties:
+        errors:
+          "$ref": "#/components/schemas/FieldErrors"
+        status:
+          type: boolean
+          example: true
+    ValidationErrorWithMessageDto:
+      type: object
+      properties:
+        message:
+          type: string
+          example: The entity type field is required.
+        errors:
+          "$ref": "#/components/schemas/FieldErrors"
+    FieldErrors:
+      type: object
+      description: The keys are the names of the wrong fields
+      additionalProperties:
+        type: array
+        items:
+          type: string
+      example:
+        entityType:
+        - The entity type field is required.
     EntityTypes:
-      type: string
-      enum:
-      - comment
-      - post
-      - task
-    UploadEntityTypes:
-      oneOf:
+      anyOf:
       - type: string
         enum:
         - comment
