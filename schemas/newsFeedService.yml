@@ -680,13 +680,19 @@ components:
       properties:
         title:
           type: string
+          nullable: true
           maxLength: 1024
         message:
           type: string
+          nullable: true
         author_mood:
-          $ref: "#/components/schemas/AuthorMood"
+          type: string
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AuthorMood"
         group_id:
           type: integer
+          nullable: true
         recipients:
           allOf:
             - $ref: "#/components/schemas/Recipients"
