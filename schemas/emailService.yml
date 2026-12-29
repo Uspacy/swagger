@@ -18,13 +18,11 @@ paths:
   "/email/v1/emails":
     get:
       summary: Retrieve Emails List
-      description: Retrieves a list of emails available to the user. Only accessible
-        by authorized users.
+      description: Returns all mailboxes the current user owns or has a role in, without
+        pagination. Variables in `sender_name` are replaced with the data of the current
+        user.
       tags:
       - emailService
-      parameters:
-      - "$ref": "#/components/parameters/page"
-      - "$ref": "#/components/parameters/list"
       responses:
         '200':
           description: OK
@@ -37,19 +35,15 @@ paths:
                     type: array
                     items:
                       "$ref": "#/components/schemas/EmailItem"
-                  meta:
-                    "$ref": "#/components/schemas/Meta"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
-        '403':
-          "$ref": "#/components/responses/Forbidden"
       security:
       - bearerAuth: []
   "/email/v1/emails/{emailId}":
     get:
       summary: Retrieve Email by ID
-      description: Retrieves a specific email by its ID. Available only for mailbox
-        owner or users with email role setter.
+      description: Retrieves a specific email by its ID. Available to the mailbox owner,
+        users with the `setter` role, and portal admins.
       tags:
       - emailService
       parameters:
@@ -60,7 +54,7 @@ paths:
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/EmailDetails"
+                "$ref": "#/components/schemas/EmailDetailsWithSyncFolders"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
@@ -72,8 +66,10 @@ paths:
   "/email/v1/emails/credentials":
     post:
       summary: Add Email Credentials
-      description: Adds new email credentials for IMAP and SMTP access. Only accessible
-        by authorized users.
+      description: |
+        Connects to the mail server and adds a mailbox with the status `pending_settings`. To start the sync, choose folders from `sync_folders` and send them to `POST /email/v1/emails/settings/{emailId}`.
+
+        Returns 403 if the mail server does not accept the credentials, or if the user has reached the mailbox limit of the tariff plan. Returns 422 if the address is already connected.
       tags:
       - emailService
       requestBody:
@@ -84,7 +80,7 @@ paths:
               "$ref": "#/components/schemas/EmailCredentialsDto"
       responses:
         '201':
-          description: OK
+          description: Created
           content:
             application/json:
               schema:
@@ -95,19 +91,15 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
-        '409':
-          description: Conflict. Email already exists.
-          content:
-            application/json:
-              example:
-                message: The email has already been taken.
       security:
       - bearerAuth: []
   "/email/v1/emails/credentials/{emailId}":
     patch:
       summary: Update Email Credentials
-      description: Updates existing email credentials for IMAP and SMTP access. Only
-        accessible by authorized users.
+      description: |
+        Changes only the fields you send and checks the connection to the mail server. Returns 403 if the mail server does not accept the credentials. Available to the mailbox owner, users with the `setter` role, and portal admins; an admin without access to the mailbox cannot change the password.
+
+        In the answer `access_roles` is always empty.
       tags:
       - emailService
       parameters:
@@ -124,7 +116,7 @@ paths:
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/EmailDetails"
+                "$ref": "#/components/schemas/EmailDetailsWithSyncFolders"
         '422':
           "$ref": "#/components/responses/ValidationError"
         '401':
@@ -138,8 +130,10 @@ paths:
   "/email/v1/emails/settings/{emailId}":
     post:
       summary: Add Email Settings
-      description: Adds settings for an email account, including folder configurations
-        and access roles. Only accessible by authorized users.
+      description: |
+        Adds the settings of a new mailbox, including the folders to sync and the access roles, and starts the first sync. A `Pending` folder for letters to send is added automatically.
+
+        Returns 403 if the mailbox status is not `pending_settings`, or if the tariff plan does not include the chosen `sync_from` or `access_level`. Available to the mailbox owner and portal admins.
       tags:
       - emailService
       parameters:
@@ -151,24 +145,28 @@ paths:
             schema:
               "$ref": "#/components/schemas/StoreEmailSettings"
       responses:
-        '201':
+        '200':
           description: OK
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/EmailSettingsResponse"
+                "$ref": "#/components/schemas/EmailDetails"
         '422':
           "$ref": "#/components/responses/ValidationError"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     patch:
       summary: Update Email Settings
-      description: Updates settings for an email account, including folder configurations
-        and access roles. Only accessible by authorized users.
+      description: |
+        Changes only the settings you send. `folders` adds folders, `folders_remove` removes them. Available to the mailbox owner, users with the `setter` role, and portal admins.
+
+        `access_roles` replaces all roles of a shared mailbox. If `access_level` is changed to `personal`, all roles are removed. Returns 403 if the tariff plan does not include the access level.
       tags:
       - emailService
       parameters:
@@ -191,7 +189,7 @@ paths:
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/EmailSettingsResponse"
+                "$ref": "#/components/schemas/EmailDetails"
         '422':
           "$ref": "#/components/responses/ValidationError"
         '401':
@@ -205,7 +203,10 @@ paths:
   "/email/v1/emails/crm_settings/{emailId}":
     get:
       summary: Retrieve CRM integration settings for a specific email.
-      description: Retrieves CRM integration settings for the given email ID.
+      description: Returns all CRM integration settings of the mailbox. A setting that
+        was not saved has its default value. If the tariff plan does not include these
+        settings, all values are default. Available to the mailbox owner, users with the
+        `setter` role, and portal admins.
       tags:
       - emailService
       parameters:
@@ -223,14 +224,13 @@ paths:
           "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
-        '422':
-          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     patch:
       summary: Update CRM integration settings for a specific email. Available only
         for mailbox owner or users with email role setter.
-      description: Updates CRM integration settings for the given email ID.
+      description: Changes only the settings you send and returns all of them. Also available
+        to portal admins.
       tags:
       - emailService
       parameters:
@@ -263,7 +263,8 @@ paths:
   "/email/v1/folders":
     get:
       summary: Retrieve all email folders
-      description: Retrieves a list of email folders associated with the user.
+      description: Returns the folders of all mailboxes from `GET /email/v1/emails`, without
+        pagination.
       tags:
       - emailService
       responses:
@@ -275,23 +276,16 @@ paths:
                 type: object
                 properties:
                   data:
-                    type: array
-                    items:
-                      "$ref": "#/components/schemas/EmailFolders"
-                  meta:
-                    "$ref": "#/components/schemas/Meta"
+                    "$ref": "#/components/schemas/EmailFolders"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
-        '403':
-          "$ref": "#/components/responses/Forbidden"
-        '404':
-          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/email/v1/folders/{emailId}":
     post:
       summary: Add a new folder to an email account
-      description: Adds a new folder to the email account specified by emailId.
+      description: Adds a folder of the mail server to the mailbox. Available to the mailbox
+        owner, users with the `setter` role, and portal admins.
       tags:
       - emailService
       parameters:
@@ -301,21 +295,30 @@ paths:
         content:
           application/json:
             schema:
-              required:
-              - folder_name
-              - path
-              - delimitter
               allOf:
               - "$ref": "#/components/schemas/EmailFolderDto"
+              - type: object
+                properties:
+                  parent_id:
+                    type:
+                    - integer
+                    - "null"
+                    description: The ID of the parent folder in the same mailbox
+                    example: 61
       responses:
-        '200':
-          description: OK
+        '201':
+          description: Created
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/EmailFolder"
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/CreatedEmailFolder"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
         '422':
@@ -325,7 +328,9 @@ paths:
   "/email/v1/folders/{folderId}":
     delete:
       summary: Delete an email folder
-      description: Deletes the email folder specified by emailFolderId.
+      description: Deletes the email folder specified by `folderId`. Returns 403 for the
+        inbox, sent, trash and pending folders, which a mailbox must have. Folders can
+        also be removed with `folders_remove` in `PATCH /email/v1/emails/settings/{emailId}`.
       tags:
       - emailService
       parameters:
@@ -344,7 +349,8 @@ paths:
   "/email/v1/signatures/":
     get:
       summary: Get Signatures List
-      description: Retrieves the list of signatures for the authorized user.
+      description: Returns the current user's signatures that are linked to all mailboxes
+        or to at least one, newest first, without pagination.
       tags:
       - emailService
       responses:
@@ -359,17 +365,15 @@ paths:
                     type: array
                     items:
                       "$ref": "#/components/schemas/EmailSignature"
-                  meta:
-                    "$ref": "#/components/schemas/Meta"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
-        '404':
-          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     post:
       summary: Create a New Signature
-      description: Creates a new email signature for the authorized user.
+      description: Creates a new email signature for the current user. Send `emails`, or
+        `is_all_emails` with the value `true`. Returns 422 if the user has reached the signature
+        limit of the tariff plan.
       tags:
       - emailService
       requestBody:
@@ -377,24 +381,32 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/EmailSignatureDto"
+              allOf:
+              - "$ref": "#/components/schemas/EmailSignatureDto"
+              - type: object
+                required:
+                - name
+                - signature
       responses:
         '201':
-          description: OK
+          description: Created
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/EmailSignature"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
-        '404':
-          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/email/v1/signatures/{signatureId}":
     patch:
       summary: Update a Signature
-      description: Updates an existing email signature.
+      description: |
+        Changes only the fields you send. Available only to the user who created the signature. Returns 422 if the signature is not active.
+
+        `emails` replaces the linked mailboxes; an empty list keeps them. If the signature is linked to all mailboxes, send `emails` together with `is_all_emails` set to `false`.
       tags:
       - emailService
       parameters:
@@ -414,13 +426,18 @@ paths:
                 "$ref": "#/components/schemas/EmailSignature"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     delete:
       summary: Delete an email signature
-      description: Deletes the email signature specified by signatureId.
+      description: Deletes the email signature specified by signatureId. Available only
+        to the user who created it.
       tags:
       - emailService
       parameters:
@@ -439,14 +456,49 @@ paths:
   "/email/v1/letters/by_folder/{folderId}":
     get:
       summary: Retrieve Letters by Folder
-      description: Retrieves a list of letters from the specified folder. Supports
-        pagination.
+      description: Returns the letters of a folder, newest first. A thread is returned as
+        its last letter. Available to the mailbox owner, users with any role in the mailbox,
+        and portal admins.
       tags:
       - emailService
       parameters:
       - "$ref": "#/components/parameters/emailFolderId"
       - "$ref": "#/components/parameters/page"
       - "$ref": "#/components/parameters/list"
+      - in: query
+        name: q
+        description: Text to search for in the subject and the contacts' email addresses
+        schema:
+          type: string
+      - in: query
+        name: contact_name
+        description: Text to search for in the sender's name
+        schema:
+          type: string
+      - in: query
+        name: is_read
+        description: "`1` returns only read letters, `0` only unread ones. Omit it to
+          get both."
+        schema:
+          type: integer
+          enum:
+          - 0
+          - 1
+      - in: query
+        name: author_ids[]
+        description: Ids of the users who sent the letters from Uspacy. `0` returns letters
+          that were not sent from Uspacy.
+        schema:
+          type: array
+          items:
+            type: integer
+      - in: query
+        name: date
+        description: Period as two unix timestamps separated by a comma. The end is not
+          included.
+        schema:
+          type: string
+        example: 1711385960,1711990760
       responses:
         '200':
           description: OK
@@ -458,19 +510,25 @@ paths:
                   data:
                     type: array
                     items:
-                      "$ref": "#/components/schemas/Letter"
+                      "$ref": "#/components/schemas/LetterListItem"
+                  meta:
+                    "$ref": "#/components/schemas/Meta"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     post:
       summary: Add Letter to Send Queue
-      description: Adds a letter to the specified folder's send queue. The `emailFolderId`
-        parameter must reference a folder with the `is_pending` flag set to `true`.
-        In the request body, the `destination_folder_id` must reference a folder with
-        the `is_sent` flag set to `true`.
+      description: |
+        Adds a letter to the specified folder's send queue. The `folderId` parameter must reference a folder with the `is_pending` flag set to `true`. In the request body, the `destination_folder_id` must reference a folder of the same mailbox with the `is_sent` flag set to `true`.
+
+        The letter is sent after the answer. Its `status` is `pending` until then, `succseed` when it is sent, and `error` if it could not be sent.
+
+        Available to the mailbox owner, users with any role in the mailbox, and portal admins.
       tags:
       - emailService
       parameters:
@@ -480,20 +538,20 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-              - destination_folder_id
-              - contacts
               "$ref": "#/components/schemas/LetterSendDto"
       responses:
         '201':
-          description: OK
+          description: Created
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/LetterDetails"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
         '422':
           "$ref": "#/components/responses/ValidationError"
       security:
@@ -501,7 +559,8 @@ paths:
   "/email/v1/letters":
     get:
       summary: Retrieve Letters by IDs
-      description: Retrieves letters by the specified list of IDs.
+      description: Retrieves letters by the specified list of IDs. Letters that do not
+        exist or that the current user cannot view are left out.
       tags:
       - emailService
       parameters:
@@ -527,13 +586,16 @@ paths:
                       "$ref": "#/components/schemas/LetterWithFolders"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
-        '403':
-          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     delete:
       summary: Delete Letters
-      description: Deletes letters based on their IDs or thread filters.
+      description: |
+        Deletes letters permanently, by their IDs, by threads, or both. `ids` deletes letters from any folder, `threads` deletes only the letters of the threads that are in the trash. The letters of one request must belong to one mailbox.
+
+        Available to the mailbox owner, users with the `destroyer` or `setter` role, and portal admins. Returns 403 if the only given letter does not exist.
       tags:
       - emailService
       requestBody:
@@ -549,12 +611,16 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/email/v1/letters/{letterId}":
     patch:
       summary: Update Letter CRM Entities
-      description: Updates the CRM entities associated with a letter.
+      description: Replaces the CRM entities linked to a letter. Entities missing from the
+        request are unlinked. Returns 403 if CRM integration is off for the mailbox. Available
+        to the mailbox owner, users with any role in the mailbox, and portal admins.
       tags:
       - emailService
       parameters:
@@ -574,14 +640,23 @@ paths:
                 "$ref": "#/components/schemas/LetterDetails"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/email/v1/letters/move/{folderId}":
     patch:
       summary: Move Letters to Folder
-      description: Moves letters to the specified folder.
+      description: |
+        Moves letters to the specified folder of the same mailbox. Letters of other mailboxes are skipped. Returns 403 if there is nothing to move.
+
+        With `threads`, moving to the trash takes the letters of the threads that are outside the trash; moving to any other folder takes the letters that are in the trash.
+
+        Available to the mailbox owner, users with any role in the mailbox, and portal admins.
       tags:
       - emailService
       parameters:
@@ -599,12 +674,19 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/email/v1/letters/read/{folderId}":
     patch:
       summary: Mark Letters as Read
-      description: Changes the `is_read` flag for letters to `true`.
+      description: |
+        Changes the `is_read` flag for letters to `true`. `folderId` sets the mailbox, letters of other mailboxes are skipped. With `threads`, changes the letters in the trash if `folderId` is the trash, and the letters outside the trash if it is any other folder.
+
+        Available to the mailbox owner, users with any role in the mailbox, and portal admins.
       tags:
       - emailService
       parameters:
@@ -622,12 +704,19 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/email/v1/letters/unread/{folderId}":
     patch:
       summary: Mark Letters as Unread
-      description: Changes the `is_read` flag for letters to `false`.
+      description: |
+        Changes the `is_read` flag for letters to `false`. `folderId` sets the mailbox, letters of other mailboxes are skipped. With `threads`, changes the letters in the trash if `folderId` is the trash, and the letters outside the trash if it is any other folder.
+
+        Available to the mailbox owner, users with any role in the mailbox, and portal admins.
       tags:
       - emailService
       parameters:
@@ -645,6 +734,10 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
 components:
@@ -680,8 +773,17 @@ components:
           schema:
             type: object
             properties:
-              message:
-                type: string
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      type: string
+                      example: No resource was found
+              status:
+                type: boolean
+                example: true
     ValidationError:
       description: Validation error response
       content:
@@ -749,7 +851,7 @@ components:
     emailLetterId:
       name: letterId
       in: path
-      description: The ID of the leter
+      description: The ID of the letter
       required: true
       schema:
         type: integer
@@ -764,14 +866,24 @@ components:
         added_by:
           type: integer
           example: 1
+        updated_by:
+          type:
+          - integer
+          - "null"
+          description: The ID of the user who changed the mailbox last
+          example: 1
         auth_user_id:
           type: integer
           example: 557
         imap_host:
-          type: string
+          type:
+          - string
+          - "null"
           example: imap.gmail.com
         imap_port:
-          type: integer
+          type:
+          - integer
+          - "null"
           example: 993
         smtp_host:
           type:
@@ -787,25 +899,40 @@ components:
           type: string
           example: stark@gmail.com
         name:
-          type: string
+          type:
+          - string
+          - "null"
+          description: Null until the settings are added, like `sender_name` and `access_level`
           example: Uspacy
         sender_name:
-          type: string
+          type:
+          - string
+          - "null"
           example: Sender Name
         access_level:
-          type: string
+          type:
+          - string
+          - "null"
           enum:
           - shared
           - personal
+          - null
           example: shared
         status:
-          type: string
-          enum:
-          - pending_settings
-          - first_sync
-          - connected
-          - auth_fail
-          example: connected
+          "$ref": "#/components/schemas/EmailStatus"
+        status_before:
+          type:
+          - string
+          - "null"
+          description: The status before the mailbox was blocked
+          example: 
+        smtp_error_code:
+          type:
+          - string
+          - "null"
+          description: Why the mailbox cannot send letters. `smtp_auth_failed` means the
+            SMTP server refused the password.
+          example: 
         created_at:
           type: integer
           example: 1711385960
@@ -817,43 +944,58 @@ components:
           - string
           - "null"
           example: 
+        gmail_history_id:
+          type:
+          - integer
+          - "null"
+          description: The sync position of a mailbox connected with a Google account
+          example: 
         crm_integration_enabled:
           type: boolean
           example: false
+        access_roles:
+          type: array
+          items:
+            "$ref": "#/components/schemas/EmailAccessRole"
+    EmailStatus:
+      type: string
+      description: |
+        - `pending_settings` - the settings are not added yet
+        - `first_sync` - the first sync is running
+        - `syncing` - a sync is running
+        - `connected` - connected
+        - `auth_fail` - the mail server refused the login
+        - `blocked` - blocked because of the mailbox limit of the tariff plan
+      enum:
+      - pending_settings
+      - first_sync
+      - syncing
+      - connected
+      - auth_fail
+      - blocked
+      example: connected
     Meta:
       type: object
       properties:
-        currentPage:
+        current_page:
           type: number
           example: 1
         from:
+          type:
+          - number
+          - "null"
+          description: Null if the page is empty, like `to`
+          example: 1
+        last_page:
           type: number
           example: 1
-        lastPage:
-          type: number
-          example: 1
-        links:
-          type: array
-          items:
-            type: object
-            properties:
-              url:
-                type: string
-                example: 
-              label:
-                type: string
-                example: Previous
-              active:
-                type: boolean
-                example: false
-        path:
-          type: string
-          example: https://domain.uspacy.ua/groups/v1/groups
-        perPage:
+        per_page:
           type: number
           example: 20
         to:
-          type: number
+          type:
+          - number
+          - "null"
           example: 2
         total:
           type: number
@@ -863,18 +1005,15 @@ components:
       - "$ref": "#/components/schemas/EmailItem"
       - type: object
         properties:
-          sync_folders:
-            type: array
-            items:
-              "$ref": "#/components/schemas/EmailSyncFolders"
           folders:
-            type: array
-            items:
-              "$ref": "#/components/schemas/EmailFolders"
-          access_roles:
-            type: array
-            items:
-              "$ref": "#/components/schemas/EmailAccessRole"
+            "$ref": "#/components/schemas/EmailFolders"
+    EmailDetailsWithSyncFolders:
+      allOf:
+      - "$ref": "#/components/schemas/EmailDetails"
+      - type: object
+        properties:
+          sync_folders:
+            "$ref": "#/components/schemas/EmailSyncFolders"
     EmailCredentialsDto:
       type: object
       required:
@@ -887,21 +1026,27 @@ components:
           example: user@example.com
         password:
           type: string
+          description: The password for the mail server
           example: securepassword123
         imap_host:
           type:
           - string
           - "null"
+          description: The host name or address of the IMAP server. It must be public. The
+            mailbox cannot be connected without it.
           example: imap.gmail.com
         imap_port:
           type:
           - integer
           - "null"
+          description: 993 if omitted
           example: 993
         smtp_host:
           type:
           - string
           - "null"
+          description: The host name or address of the SMTP server. It must be public. Used
+            only together with `smtp_port`; without them letters are sent through the IMAP host.
           example: smtp.gmail.com
         smtp_port:
           type:
@@ -921,10 +1066,15 @@ components:
           type: integer
           example: 557
         imap_host:
-          type: string
+          type:
+          - string
+          - "null"
+          description: Present if sent, like the other server fields
           example: imap.gmail.com
         imap_port:
-          type: integer
+          type:
+          - integer
+          - "null"
           example: 993
         smtp_host:
           type:
@@ -943,9 +1093,6 @@ components:
           type: string
           enum:
           - pending_settings
-          - first_sync
-          - connected
-          - auth_fail
           example: pending_settings
         created_at:
           type: integer
@@ -953,15 +1100,22 @@ components:
         updated_at:
           type: integer
           example: 1729099182
-        sync_folders:
+        access_roles:
           type: array
+          description: Always empty
           items:
-            "$ref": "#/components/schemas/EmailSyncFolders"
+            "$ref": "#/components/schemas/EmailAccessRole"
+          example: []
+        sync_folders:
+          "$ref": "#/components/schemas/EmailSyncFolders"
     UpdateEmailCredentialsDto:
       type: object
       properties:
         password:
-          type: string
+          type:
+          - string
+          - "null"
+          description: An empty value keeps the current password
           example: newsecurepassword123
         imap_host:
           type: string
@@ -985,12 +1139,16 @@ components:
       - name
       - sender_name
       - access_level
+      - sync_from
       properties:
         name:
           type: string
           example: Name
         sender_name:
           type: string
+          description: The sender's name in the letters sent from the mailbox. Can contain
+            the variables `{{user:first_name}}`, `{{user:last_name}}`, `{{user:last_name_first_name}}`
+            and `{{user:patronymic}}`.
           example: Sender Name
         access_level:
           type: string
@@ -1000,62 +1158,32 @@ components:
           example: shared
         access_roles:
           type: array
+          description: Required if `access_level` is `shared`, ignored if it is `personal`.
+            A user or a department can have only one role.
           items:
-            type: object
-            properties:
-              user_id:
-                type: integer
-                example: 5
-              name:
-                type: string
-                enum:
-                - viewer
-                - editor
-                - admin
-                example: viewer
+            "$ref": "#/components/schemas/EmailAccessRole"
         sync_from:
           type: object
+          description: From when to sync letters. Send `period` or `date`. The available
+            values depend on the tariff plan.
           properties:
             period:
               type: string
+              enum:
+              - 7 days
+              - 1 month
+              - 3 months
+              - 1 year
               example: 1 year
+            date:
+              type: string
+              format: date
+              example: '2024-01-31'
         folders:
-          type: array
-          items:
-            "$ref": "#/components/schemas/EmailFoldersDto"
-        crm_integration_enabled:
-          type: boolean
-          example: true
-    EmailSettingsResponse:
-      type: object
-      properties:
-        id:
-          type: integer
-          example: 10
-        name:
-          type: string
-          example: Name
-        sender_name:
-          type: string
-          example: Sender Name
-        access_level:
-          type: string
-          example: shared
-        access_roles:
-          type: array
-          items:
-            type: object
-            properties:
-              user_id:
-                type: integer
-                example: 5
-              name:
-                type: string
-                example: viewer
-        folders:
-          type: array
-          items:
-            "$ref": "#/components/schemas/EmailFolders"
+          description: The folders to sync. The list must have an inbox, a sent and a trash
+            folder. If omitted, no folder is synced.
+          allOf:
+          - "$ref": "#/components/schemas/EmailFoldersDto"
         crm_integration_enabled:
           type: boolean
           example: true
@@ -1076,25 +1204,20 @@ components:
           example: shared
         access_roles:
           type: array
+          description: Required if `access_level` is `shared`. Ignored for a personal mailbox.
+            A user or a department can have only one role.
           items:
-            type: object
-            properties:
-              user_id:
-                type: integer
-                example: 5
-              name:
-                type: string
-                enum:
-                - viewer
-                - editor
-                - admin
-                example: viewer
+            "$ref": "#/components/schemas/EmailAccessRole"
         folders:
           type: array
+          description: Folders to add. Returns 422 if the mailbox already has a folder with
+            the same `path`.
           items:
             "$ref": "#/components/schemas/EmailFolderDto"
         folders_remove:
           type: array
+          description: Ids of the folders to remove. The inbox, sent, trash and pending folders
+            cannot be removed.
           items:
             type: integer
             example: 15
@@ -1112,36 +1235,66 @@ components:
         data:
         - setting_name: incoming_new_address
           setting_value: create_lead
+        - setting_name: incoming_new_address_source
+          setting_value: ''
         - setting_name: incoming_new_address_responsible
           setting_value: 1
         - setting_name: incoming_new_address_responsible_title
-          setting_value: sender
+          setting_value: none
         - setting_name: outgoing_new_address
           setting_value: create_contact
         - setting_name: outgoing_new_address_source
-          setting_value: user_defined
+          setting_value: ''
         - setting_name: outgoing_new_address_responsible
           setting_value: 2
         - setting_name: outgoing_new_address_responsible_title
-          setting_value: base_entity
+          setting_value: sender
         - setting_name: incoming_existing_address
           setting_value: create_deal
         - setting_name: incoming_existing_address_source
-          setting_value: system_default
+          setting_value: ''
         - setting_name: incoming_existing_address_responsible
           setting_value: 3
         - setting_name: incoming_existing_address_responsible_title
-          setting_value: none
+          setting_value: base_entity
     EmailCrmSetting:
       type: object
       properties:
         setting_name:
           type: string
+          description: |
+            What to do with letters of three kinds: `incoming_new_address` - incoming from an address that is not in CRM, `outgoing_new_address` - outgoing to such an address, `incoming_existing_address` - incoming from an address that is in CRM. For each kind there are four settings:
+
+            - without a suffix - the action
+            - `_source` - the source of the new CRM item
+            - `_responsible` - the id of the user who becomes the owner of the new CRM item
+            - `_responsible_title` - who becomes the owner instead of `_responsible`
+          enum:
+          - incoming_new_address
+          - incoming_new_address_source
+          - incoming_new_address_responsible
+          - incoming_new_address_responsible_title
+          - outgoing_new_address
+          - outgoing_new_address_source
+          - outgoing_new_address_responsible
+          - outgoing_new_address_responsible_title
+          - incoming_existing_address
+          - incoming_existing_address_source
+          - incoming_existing_address_responsible
+          - incoming_existing_address_responsible_title
           example: incoming_new_address
         setting_value:
+          description: |
+            Depends on the setting:
+
+            - `incoming_new_address`, `outgoing_new_address` - `do_nothing` (default), `create_lead`, `create_contact`, `create_contact_and_deal`, `create_universal`
+            - `incoming_existing_address` - `do_nothing` (default), `create_task`, `create_deal`, `create_lead`
+            - `_source` - a string, empty by default
+            - `_responsible` - a user id as an integer, the mailbox owner by default
+            - `_responsible_title` - `none` (default, use `_responsible`), `sender` (the user who sent the letter), `base_entity` (the owner of the contact or company the letter is linked to)
           oneOf:
           - type: string
-          - type: number
+          - type: integer
           example: create_lead
       required:
       - setting_name
@@ -1225,6 +1378,10 @@ components:
         unread_message_count: 0
     EmailFolderDto:
       type: object
+      required:
+      - folder_name
+      - path
+      - delimitter
       properties:
         folder_name:
           type: string
@@ -1253,9 +1410,6 @@ components:
         is_inbox:
           type: boolean
           example: true
-        is_pending:
-          type: boolean
-          example: false
         has_children:
           type: boolean
           example: false
@@ -1327,6 +1481,34 @@ components:
         unread_message_count:
           type: integer
           example: 43
+        highest_mod_seq:
+          type:
+          - integer
+          - "null"
+          description: The sync position of the folder on the mail server
+          example: 
+        error_message_count:
+          type: integer
+          description: The number of letters that could not be sent. Only in `GET /email/v1/folders`,
+            for the folder with `is_pending`.
+          example: 0
+    CreatedEmailFolder:
+      description: The fields you sent, with the ids
+      allOf:
+      - "$ref": "#/components/schemas/EmailFolderDto"
+      - type: object
+        properties:
+          id:
+            type: integer
+            example: 61
+          email_id:
+            type: integer
+            example: 10
+          parent_id:
+            type:
+            - integer
+            - "null"
+            example: 
     EmailSignature:
       type: object
       properties:
@@ -1342,8 +1524,17 @@ components:
         added_by:
           type: integer
           example: 1
+        is_all_emails:
+          type: boolean
+          description: If true, the signature is linked to all mailboxes
+          example: false
         is_default:
           type: boolean
+          example: true
+        active:
+          type: boolean
+          description: False if the user has more signatures than the tariff plan includes
+            and this one is over the limit
           example: true
         created_at:
           type: integer
@@ -1360,6 +1551,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 255
           example: My Default sign 2
         signature:
           type: string
@@ -1369,93 +1561,222 @@ components:
           example: true
         emails:
           type: array
+          description: The linked mailboxes. Not allowed with `is_all_emails` in an update.
           items:
-            "$ref": "#/components/schemas/EmailSignatureAssociation"
+            allOf:
+            - "$ref": "#/components/schemas/EmailSignatureAssociation"
+            - required:
+              - email_id
         is_all_emails:
           type: boolean
+          description: If true, the signature is linked to all mailboxes
           example: false
     Letter:
       type: object
       properties:
         id:
           type: integer
+          example: 22
         email_id:
           type: integer
-        signature_id:
-          type: integer
+          description: The ID of the mailbox
+          example: 10
         subject:
           type: string
+          example: Pitch deck
         body:
-          type: string
+          type:
+          - string
+          - "null"
+          example: Pitch deck description
         body_html:
-          type: string
+          type:
+          - string
+          - "null"
+          example: "<div dir=\"ltr\">Pitch deck description</div>\r\n"
         date:
           type: integer
+          example: 1729099182
         is_read:
           type: boolean
+          example: true
         status:
           type: string
+          description: "`succseed` for received and sent letters, `pending` for a letter
+            that is not sent yet, `error` for a letter that could not be sent"
+          enum:
+          - pending
+          - succseed
+          - error
+          example: succseed
+        has_attachments:
+          type: boolean
+          example: false
+        message_id:
+          type: string
+          example: 3f0c9a@mail.uspacy.com
+        parent_message_id:
+          type:
+          - string
+          - "null"
+          description: The `message_id` of the letter this one replies to
+          example: imap_parent_message_id
+        main_message_id:
+          type:
+          - string
+          - "null"
+          description: The `message_id` of the first letter of the thread
+          example: imap_main_message_id
+        is_thread:
+          type: boolean
+          description: If true, the letter is a part of a thread
+          example: true
+        is_last_message:
+          type: boolean
+          description: If true, the letter is the last one of its thread
+          example: true
+        references:
+          type:
+          - array
+          - "null"
+          description: The `message_id` values of the previous letters of the thread
+          items:
+            type: string
+          example:
+          - imap_main_message_id
+          - imap_parent_message_id
+        added_by:
+          type:
+          - integer
+          - "null"
+          description: The ID of the user who sent the letter from Uspacy
+          example: 1
+        updated_by:
+          type:
+          - integer
+          - "null"
+          description: The ID of the user who changed the CRM links last
+          example: 
+        created_at:
+          type: string
+          format: date-time
+          example: '2024-10-16T17:19:42.000000Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2024-10-16T17:19:42.000000Z'
         contacts:
           type: array
           items:
             "$ref": "#/components/schemas/LetterContact"
-      example:
-        destination_folder_id: 
-        subject: Pitch deck
-        body: Pitch deck description
-        body_html: "<div dir=\"ltr\">Pitch deck description</div>\r\n"
-        parent_message_id: imap_parent_message_id
-        main_message_id: imap_main_message_id
-        is_read: true
-        contacts:
-        - id: 1
-          email: to@gmail.com
-          name: To
-          pivot:
-          - contact_type: to
-        - id: 2
-          email: from@gmail.com
-          name: From
-          pivot:
-          - contact_type: from
-        - id: 3
-          email: cc@gmail.com
-          name: CC
-          pivot:
-          - contact_type: cc
+    LetterListItem:
+      allOf:
+      - "$ref": "#/components/schemas/Letter"
+      - type: object
+        properties:
+          thread_length:
+            "$ref": "#/components/schemas/LetterThreadLength"
+          crm_entities_count:
+            type: object
+            description: The number of linked CRM entities of each type
+            additionalProperties:
+              type: integer
+            example:
+              deals: 1
+              leads: 0
+              contacts: 1
+              companies: 0
+    LetterThreadLength:
+      type:
+      - integer
+      - "null"
+      description: The number of letters in the thread. Null if the letter is not a part
+        of a thread.
+      example: 3
     LetterSendDto:
       type: object
+      required:
+      - destination_folder_id
+      - contacts
       properties:
         destination_folder_id:
           type: integer
+          description: The folder the letter goes to after it is sent
         signature_id:
           type: integer
-          required: false
+          description: The text of this signature is added to the end of `body_html`. Send
+            `body_html` with it.
         subject:
-          type: string
+          type:
+          - string
+          - "null"
+          description: "`No subject` if empty"
         body:
-          type: string
+          type:
+          - string
+          - "null"
         body_html:
-          type: string
+          type:
+          - string
+          - "null"
+        date:
+          type: integer
+          description: Unix timestamp. The current time if omitted.
+        message_id:
+          type:
+          - string
+          - "null"
+          description: Omit it for a new letter, the value is generated
         parent_message_id:
-          type: string
+          type:
+          - string
+          - "null"
+          description: For a reply, the `message_id` of the letter you reply to
         main_message_id:
           type: string
+          description: For a reply, the `main_message_id` of the letter you reply to
+        references:
+          type: array
+          description: For a reply, the `message_id` values of the previous letters of the
+            thread. If omitted, they are taken from the letter in `parent_message_id`.
+          items:
+            type: string
         is_read:
           type: boolean
         contacts:
           type: array
+          description: The sender and the recipients. A letter is sent only if it has a `from`
+            contact and at least one `to` contact.
           items:
             type: object
+            required:
+            - email
+            - contact_type
             properties:
               email:
                 type: string
+                format: email
               name:
                 type: string
+                description: Omit it if there is no name, an empty value is not accepted
               contact_type:
+                "$ref": "#/components/schemas/LetterContactType"
+        attachments:
+          type: array
+          description: Files to attach, 25 MB in total
+          items:
+            type: object
+            properties:
+              file_id:
+                type: integer
+                description: The ID of a file uploaded with `POST /files/v1/files`
+              original_filename:
                 type: string
         crm_entities:
-          "$ref": "#/components/schemas/LetterCrmEntities"
+          description: The CRM entities to link the letter to. Ignored if CRM integration is
+            off for the mailbox.
+          allOf:
+          - "$ref": "#/components/schemas/LetterCrmEntitiesDto"
       example:
         destination_folder_id: 12
         signature_id: 1
@@ -1475,78 +1796,148 @@ components:
         - email: cc@gmail.com
           name: CC
           contact_type: cc
+        attachments:
+        - file_id: 15
+          original_filename: deck.pdf
         crm_entities:
           leads:
           - table_id: 3
             title: Lead title
-          deals:
-          - table_id: 3
-            title: Deal title
-          companies:
-          - table_id: 3
-            title: Deal title
-          contatcs:
+          contacts:
           - table_id: 3
             title: Contact title
     LetterDetails:
-      allOf:
-      - "$ref": "#/components/schemas/Letter"
-      - type: object
-        properties:
-          crm_entities:
-            "$ref": "#/components/schemas/LetterCrmEntities"
-      example:
-        destination_folder_id: 
-        subject: Pitch deck
-        body: Pitch deck description
-        body_html: "<div dir=\"ltr\">Pitch deck description</div>\r\n"
-        parent_message_id: imap_parent_message_id
-        main_message_id: imap_main_message_id
-        is_read: true
-        contacts:
-        - email: to@gmail.com
-          name: To
-          contact_type: to
-        - email: from@gmail.com
-          name: From
-          contact_type: from
-        - email: cc@gmail.com
-          name: CC
-          contact_type: cc
-        crm_entities:
-          leads:
-          - table_id: 3
-            title: Lead title
-          deals:
-          - table_id: 3
-            title: Deal title
-          companies:
-          - table_id: 3
-            title: Deal title
-          contatcs:
-          - table_id: 3
-            title: Contact title
-    LetterWithFolders:
+      description: The answer to a new letter has only the fields that were sent or filled
+        automatically.
       allOf:
       - "$ref": "#/components/schemas/Letter"
       - type: object
         properties:
           folders:
-            "$ref": "#/components/schemas/EmailFolders"
+            "$ref": "#/components/schemas/LetterFolders"
+          attachments:
+            "$ref": "#/components/schemas/LetterAttachments"
+          crm_entities:
+            "$ref": "#/components/schemas/LetterCrmEntities"
+          email:
+            description: The mailbox, without `access_roles`. In the answer to a new letter,
+              present only if CRM integration is on.
+            allOf:
+            - "$ref": "#/components/schemas/EmailItem"
+          crm_settings:
+            type: array
+            description: The CRM settings of the mailbox. Present only in the answer to a new
+              letter, if CRM integration is on.
+            items:
+              "$ref": "#/components/schemas/EmailCrmSetting"
+    LetterWithFolders:
+      allOf:
+      - "$ref": "#/components/schemas/Letter"
+      - type: object
+        properties:
+          thread_length:
+            "$ref": "#/components/schemas/LetterThreadLength"
+          folders:
+            "$ref": "#/components/schemas/LetterFolders"
+          attachments:
+            "$ref": "#/components/schemas/LetterAttachments"
+    LetterFolders:
+      type: array
+      items:
+        allOf:
+        - "$ref": "#/components/schemas/EmailFolder"
+        - type: object
+          properties:
+            pivot:
+              type: object
+              properties:
+                letter_id:
+                  type: integer
+                  example: 22
+                email_folder_id:
+                  type: integer
+                  example: 61
+                destination_folder_id:
+                  type:
+                  - integer
+                  - "null"
+                  description: The folder the letter goes to after it is sent
+                  example: 
+    LetterAttachments:
+      type: array
+      items:
+        type: object
+        properties:
+          letterId:
+            type: integer
+            example: 22
+          fileId:
+            type:
+            - integer
+            - "null"
+            example: 15
+          url:
+            type:
+            - string
+            - "null"
+            example: https://example.com/files/deck.pdf
+          creatorId:
+            type:
+            - integer
+            - "null"
+            example: 1
+          entityType:
+            type: string
+            example: email_file
+          entityId:
+            type:
+            - integer
+            - "null"
+            example: 22
+          uploadId:
+            type:
+            - string
+            - "null"
+            example: 
+          originalFilename:
+            type:
+            - string
+            - "null"
+            example: deck.pdf
+          lastModified:
+            type:
+            - integer
+            - "null"
+            example: 1729099182
+          size:
+            type:
+            - integer
+            - "null"
+            description: The size in bytes
+            example: 20480
     LettersDeleteDto:
       type: object
       properties:
         threads:
           type: object
+          description: Threads of one mailbox
+          required:
+          - email_id
+          - filter
           properties:
             email_id:
               type: integer
+              description: The ID of the mailbox
             filter:
               type: array
+              description: The `main_message_id` values of the threads
+              minItems: 1
               items:
                 type: string
         ids:
           type: array
+          description: The IDs of the letters
+          minItems: 1
           items:
             type: integer
       example:
@@ -1561,26 +1952,11 @@ components:
           - main_message_id_2
     LetterUpdateDto:
       type: object
+      required:
+      - crm_entities
       properties:
         crm_entities:
-          type: object
-          properties:
-            deals:
-              type: array
-              items:
-                type: string
-            leads:
-              type: array
-              items:
-                type: string
-            contacts:
-              type: array
-              items:
-                type: string
-            companies:
-              type: array
-              items:
-                type: string
+          "$ref": "#/components/schemas/LetterCrmEntitiesDto"
       example:
         crm_entities:
           leads:
@@ -1591,8 +1967,8 @@ components:
             title: Deal title
           companies:
           - table_id: 3
-            title: Deal title
-          contatcs:
+            title: Company title
+          contacts:
           - table_id: 3
             title: Contact title
     LettersMoveDto:
@@ -1678,12 +2054,24 @@ components:
         is_trash: true
     EmailAccessRole:
       type: object
+      description: The role of a user (`user_id`) or of a department (`department_id`)
+      required:
+      - name
       properties:
         user_id:
           type: integer
+          description: Required without `department_id`
           example: 5
+        department_id:
+          type: integer
+          description: Required without `user_id`
+          example: 3
         name:
           type: string
+          description: |
+            - `viewer` - view, send and change letters
+            - `destroyer` - the same, and delete letters
+            - `setter` - the same, and view and change the mailbox settings
           enum:
           - viewer
           - destroyer
@@ -1725,12 +2113,91 @@ components:
       properties:
         id:
           type: integer
+          example: 1
+        email_id:
+          type: integer
+          description: The ID of the mailbox
+          example: 10
         name:
-          type: string
+          type:
+          - string
+          - "null"
+          example: To
         email:
           type: string
+          example: to@gmail.com
+        created_at:
+          type:
+          - string
+          - "null"
+          format: date-time
+          example: 
+        updated_at:
+          type:
+          - string
+          - "null"
+          format: date-time
+          example: 
+        pivot:
+          type: object
+          description: The role of the contact in this letter
+          properties:
+            letter_id:
+              type: integer
+              example: 22
+            email_contact_id:
+              type: integer
+              example: 1
+            contact_type:
+              "$ref": "#/components/schemas/LetterContactType"
+            name:
+              type:
+              - string
+              - "null"
+              description: The name in this letter
+              example: To
+    LetterContactType:
+      type: string
+      enum:
+      - from
+      - sender
+      - to
+      - cc
+      - bcc
+      - reply_to
+      example: to
     LetterCrmEntities:
       type: object
+      description: Linked CRM entities by type. `deals`, `leads`, `contacts` and `companies`
+        are always present.
+      additionalProperties:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: integer
+              description: The ID of the link
+            letter_id:
+              type: integer
+            table_id:
+              type: integer
+              description: The ID of the CRM item
+            title:
+              type: string
+      example:
+        deals: []
+        leads:
+        - id: 7
+          letter_id: 22
+          table_id: 3
+          title: Lead title
+        contacts: []
+        companies: []
+    LetterCrmEntitiesDto:
+      type: object
+      description: "CRM items by the code of their entity: `deals`, `leads`, `contacts`,
+        `companies` or the code of a custom entity"
       additionalProperties:
         type: array
         items:
@@ -1741,5 +2208,6 @@ components:
           properties:
             table_id:
               type: integer
+              description: The ID of the CRM item
             title:
               type: string
