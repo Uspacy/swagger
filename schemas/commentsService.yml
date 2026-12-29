@@ -393,6 +393,8 @@ components:
           $ref: "#/components/schemas/NotifyDto"
         rootParent:
           $ref: "#/components/schemas/RootParentDto"
+        root_parent:
+          $ref: "#/components/schemas/RootParentDto"
       required:
         - message
     MentionedDto:
