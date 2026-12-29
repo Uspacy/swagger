@@ -177,9 +177,10 @@ components:
           example: New deal
           type: string
         owner:
-          description: Id of the responsible user, null if there is none
+          description: Id of the responsible user. An empty string if there is none, null if
+            the current user cannot see this field.
           example: 520
-          type: [integer, "null"]
+          type: [integer, string, "null"]
       type: object
     SearchNewsfeed:
       properties:
