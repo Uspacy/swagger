@@ -37,24 +37,18 @@ paths:
             type: array
             items:
               type: integer
-          style: form
-          explode: true
         - name: created_by[]
           in: query
           schema:
             type: array
             items:
               type: integer
-          style: form
-          explode: true
         - name: changed_by[]
           in: query
           schema:
             type: array
             items:
               type: integer
-          style: form
-          explode: true
           description: Users who changed the activity last
         - name: participants[]
           in: query
@@ -62,8 +56,6 @@ paths:
             type: array
             items:
               type: integer
-          style: form
-          explode: true
         - name: title
           in: query
           schema:
@@ -90,8 +82,6 @@ paths:
             type: array
             items:
               type: integer
-          style: form
-          explode: true
         - name: start_time[0][]
           in: query
           schema:
@@ -100,8 +90,6 @@ paths:
             maxItems: 2
             items:
               type: integer
-          style: form
-          explode: true
           description: Range of the start time, two Unix timestamps. For more ranges add `start_time[1][]` and so on.
         - name: created_at[0][]
           in: query
@@ -111,8 +99,6 @@ paths:
             maxItems: 2
             items:
               type: integer
-          style: form
-          explode: true
           description: Range of the creation time, two Unix timestamps
         - name: type[]
           in: query
@@ -120,24 +106,18 @@ paths:
             type: array
             items:
               $ref: "#/components/schemas/ActivityType"
-          style: form
-          explode: true
         - name: priority[]
           in: query
           schema:
             type: array
             items:
               $ref: "#/components/schemas/ActivityPriority"
-          style: form
-          explode: true
         - name: status[]
           in: query
           schema:
             type: array
             items:
               $ref: "#/components/schemas/ActivityStatus"
-          style: form
-          explode: true
         - name: calendar_provider
           in: query
           schema:
@@ -579,8 +559,6 @@ paths:
             maxItems: 2
             items:
               type: integer
-          style: form
-          explode: true
           description: Range of the removal time, two Unix timestamps
       responses:
         "200":
