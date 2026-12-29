@@ -4,24 +4,186 @@ paths:
     get:
       operationId: ChatsController_handleGetChats
       summary: Get all chats
-      description: Retrieves a list of all chats available to the authenticated user. Optionally filter by chat type.
+      description: |
+        Returns the chats of the current user. Without `type`, these are the internal chats (private, public, group and direct) that the user owns or is a member of. With `type=EXTERNAL`, these are the external chats where the user is a member, and the external chats without members.
+
+        Pinned chats come first, then the chats with the newest messages.
+
+        The form of the answer depends on the parameters:
+        - by default, an array of all chats;
+        - with `page` and `list`, one page in `data` and the counters in `meta`;
+        - with `type=EXTERNAL` and `cursor` or `limit`, one page of external chats with the status from `externalStatuses`. `page`, `list`, `sortByField` and `sortByOrder` do not work here.
       parameters:
         - name: type
           required: false
           in: query
-          description: Filter chats by type (e.g., PRIVATE, PUBLIC, GROUP, DIRECT, EXTERNAL)
+          description: "`EXTERNAL` returns external chats. Any other value returns all internal chats, the same as without the parameter."
           schema:
             type: string
-          example: GROUP
+          example: EXTERNAL
+        - name: all
+          required: false
+          in: query
+          description: "`true` returns all external chats of the workspace, not only the chats of the current user. Works only with `type=EXTERNAL`. Available to portal admins and owners, and to users with access to the chat journal; for others returns 403."
+          schema:
+            type: boolean
+        - name: withoutAnswer
+          required: false
+          in: query
+          description: "`true` returns only the chats where no user of the workspace has replied yet"
+          schema:
+            type: boolean
+        - name: externalLineIds[]
+          required: false
+          in: query
+          description: External line ids. Repeat the parameter for each id. The brackets in the name are required.
+          schema:
+            type: array
+            items:
+              type: string
+          example: ["659ff121fd62e43063340f2f"]
+        - name: members
+          required: false
+          in: query
+          description: User ids separated by commas. Returns the chats where at least one of them is a member.
+          schema:
+            type: string
+          example: "1,2"
+        - name: responder
+          required: false
+          in: query
+          description: User ids separated by commas. Returns the chats where at least one of them has written a message.
+          schema:
+            type: string
+          example: "1,2"
+        - name: name
+          required: false
+          in: query
+          description: Text to search for in the chat name, case-insensitive
+          schema:
+            type: string
+        - name: lastMessageFrom
+          required: false
+          in: query
+          description: Chats with the last message at this time or later, unix time in milliseconds
+          schema:
+            type: integer
+          example: 1709043064088
+        - name: lastMessageTo
+          required: false
+          in: query
+          description: Chats with the last message at this time or earlier, unix time in milliseconds
+          schema:
+            type: integer
+          example: 1709043064088
+        - name: createdAtFrom
+          required: false
+          in: query
+          description: Chats created at this time or later, unix time in milliseconds
+          schema:
+            type: integer
+          example: 1709043064088
+        - name: createdAtTo
+          required: false
+          in: query
+          description: Chats created at this time or earlier, unix time in milliseconds
+          schema:
+            type: integer
+          example: 1709043064088
+        - name: firstReplyAtFrom
+          required: false
+          in: query
+          description: Chats with the first reply at this time or later, unix time in milliseconds
+          schema:
+            type: integer
+          example: 1709043064088
+        - name: firstReplyAtTo
+          required: false
+          in: query
+          description: Chats with the first reply at this time or earlier, unix time in milliseconds
+          schema:
+            type: integer
+          example: 1709043064088
+        - name: sortByField
+          required: false
+          in: query
+          description: Field to sort by. Works only together with `sortByOrder`.
+          schema:
+            type: string
+            enum:
+              - name
+              - timestamp
+              - firstReplyAt
+              - createdAt
+              - operatorReactionTime
+        - name: sortByOrder
+          required: false
+          in: query
+          description: Sort order. Works only together with `sortByField`.
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: page
+          required: false
+          in: query
+          description: Page number, starts from 0. Works only together with `list`.
+          schema:
+            type: integer
+            minimum: 0
+          example: 0
+        - name: list
+          required: false
+          in: query
+          description: Number of chats on a page. Works only together with `page`.
+          schema:
+            type: integer
+          example: 20
+        - name: externalStatuses
+          required: false
+          in: query
+          description: Status of the external chats. Required with `cursor` or `limit`, exactly one value. `active` - a user is responsible for the chat, `undistributed` - the chat waits for a user, `inactive` - the chat is completed.
+          schema:
+            type: string
+            enum:
+              - active
+              - undistributed
+              - inactive
+        - name: limit
+          required: false
+          in: query
+          description: Number of external chats on a page, from 1 to 100. Works only with `type=EXTERNAL`.
+          schema:
+            type: integer
+            default: 30
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          required: false
+          in: query
+          description: "`nextCursor` from the previous page. Omit it for the first page. Works only with `type=EXTERNAL`."
+          schema:
+            type: string
       responses:
         "200":
           description: The chats list
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ChatResponseDto"
+                oneOf:
+                  - title: All chats
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UserChatResponseDto"
+                  - $ref: "#/components/schemas/ChatsPageDto"
+                  - $ref: "#/components/schemas/ExternalChatsPageDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       tags:
         - chats
       security:
@@ -29,7 +191,14 @@ paths:
     post:
       operationId: ChatsController_handleCreateChat
       summary: Create a new chat
-      description: Creates a new chat with the specified members, type, and settings. Supports private, public, group, direct, and external chat types.
+      description: |
+        Creates a new chat with the specified members, type, and settings. Supports private, public, group, direct, and external chat types.
+
+        - A direct chat is a chat of the current user with one other user. If they already have a direct chat, returns it.
+        - `GROUP` with `groupId` is the chat of this group. If the group already has a chat, returns it. Returns 403 if the current user is not in the group.
+        - An external chat needs `externalLines` and `meta`.
+
+        The owner is not added to `members`, except in a direct chat.
       parameters: []
       requestBody:
         required: true
@@ -44,12 +213,18 @@ paths:
               name: "Project Discussion"
               ownerId: 1
       responses:
-        "200":
+        "201":
           description: Created chat
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ChatResponseDto"
+                $ref: "#/components/schemas/UserChatResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       tags:
         - chats
       security:
@@ -57,7 +232,10 @@ paths:
     patch:
       operationId: ChatsController_handleUpdateChat
       summary: Update a chat
-      description: Updates an existing chat's properties such as name, picture, members, or settings.
+      description: |
+        Updates an existing chat's properties such as name, picture, members, or settings. Changes only the fields you send.
+
+        An internal chat can be changed by its owner, and by portal admins if the chat is public or they are its members. An external chat can be changed by its members, by portal admins, by users who can edit chats in the chat journal, and by any user while it has no members.
       parameters: []
       requestBody:
         required: true
@@ -77,6 +255,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chats
       security:
@@ -85,7 +271,10 @@ paths:
     get:
       operationId: ChatsController_handleFindByMeta
       summary: Find chat by meta value
-      description: Searches for a single chat by its metadata type and value. Useful for finding chats linked to external platforms or identifiers.
+      description: |
+        Searches for a single chat by its metadata type and value. Useful for finding chats linked to external platforms or identifiers.
+
+        If several chats match, returns the newest one. If there are none, returns 200 with an empty body.
       parameters:
         - name: type
           required: true
@@ -107,7 +296,7 @@ paths:
         - name: value
           required: true
           in: query
-          description: The metadata value to search for
+          description: Text the metadata value contains, case-sensitive. In a phone number, write `+` as `%2B` or omit it.
           schema:
             type: string
           example: "@username"
@@ -118,6 +307,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - chats
       security:
@@ -126,7 +319,7 @@ paths:
     get:
       operationId: ChatsController_handleFindAllByMeta
       summary: Find all chats by meta value
-      description: Searches for all chats matching the specified metadata type and value. Returns multiple results if found.
+      description: Searches for all chats matching the specified metadata type and value. Returns multiple results if found, the newest first.
       parameters:
         - name: type
           required: true
@@ -148,10 +341,10 @@ paths:
         - name: value
           required: true
           in: query
-          description: The metadata value to search for
+          description: Text the metadata value contains, case-sensitive. In a phone number, write `+` as `%2B` or omit it.
           schema:
             type: string
-          example: "+1234567890"
+          example: "1234567890"
       responses:
         "200":
           description: Find chats by meta value
@@ -161,6 +354,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ChatResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - chats
       security:
@@ -169,7 +366,10 @@ paths:
     get:
       operationId: ChatsController_handleGetChat
       summary: Get chat by ID
-      description: Retrieves detailed information about a specific chat by its unique identifier.
+      description: |
+        Retrieves detailed information about a specific chat by its unique identifier.
+
+        Public and external chats are available to every user of the workspace. Private, group and direct chats are available only to their members and owner.
       parameters:
         - name: id
           required: true
@@ -184,7 +384,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ChatResponseDto"
+                $ref: "#/components/schemas/UserChatResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chats
       security:
@@ -192,7 +398,10 @@ paths:
     delete:
       operationId: ChatsController_handleDeleteChat
       summary: Delete a chat
-      description: Permanently deletes a chat and all its associated messages. This action cannot be undone.
+      description: |
+        Permanently deletes a chat and all its associated messages. This action cannot be undone.
+
+        An internal chat can be deleted by its owner, and by portal admins if the chat is public or they are its members. An external chat can be deleted by its members, by portal admins, by users who can edit chats in the chat journal, and by any user while it has no members.
       parameters:
         - name: id
           required: true
@@ -208,6 +417,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chats
       security:
@@ -216,7 +433,10 @@ paths:
     post:
       operationId: ChatsController_handleAddMembers
       summary: Add members to chat
-      description: Adds one or more users to an existing chat. Only available for group and public chats.
+      description: |
+        Adds one or more users to an existing chat. Not available for direct chats (returns 400).
+
+        In a private or group chat, members and the owner can add users, and a user who is in the group can add themselves to the group chat. In a public or external chat, any user of the workspace can add users.
       parameters:
         - name: id
           required: true
@@ -235,12 +455,20 @@ paths:
             example:
               members: [5, 6, 7]
       responses:
-        "200":
+        "201":
           description: Updated chat with new members
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chats
       security:
@@ -248,7 +476,10 @@ paths:
     delete:
       operationId: ChatsController_handleDeleteMembers
       summary: Remove members from chat
-      description: Removes one or more users from an existing chat. Only available for group and public chats.
+      description: |
+        Removes one or more users from an existing chat. Not available for direct chats (returns 400).
+
+        An internal chat can be changed by its owner, and by portal admins if the chat is public or they are its members. An external chat can be changed by its members, by portal admins, by users who can edit chats in the chat journal, and by any user while it has no members.
       parameters:
         - name: id
           required: true
@@ -268,11 +499,19 @@ paths:
               members: [5, 6]
       responses:
         "200":
-          description: Updated chat with new members
+          description: Updated chat without the removed members
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chats
       security:
@@ -281,7 +520,10 @@ paths:
     post:
       operationId: ChatsController_handleLeaveChat
       summary: Leave a chat
-      description: Allows the authenticated user to leave a group chat. The user will no longer receive messages from this chat.
+      description: |
+        Allows the authenticated user to leave a chat. The user will no longer receive messages from this chat.
+
+        The owner cannot leave the chat (returns 403). A direct chat cannot be left (returns 400).
       parameters:
         - name: id
           required: true
@@ -291,12 +533,20 @@ paths:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
       responses:
-        "200":
+        "201":
           description: User successfully left the chat
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chats
       security:
@@ -305,7 +555,10 @@ paths:
     post:
       operationId: ChatsController_handleSetActiveValue
       summary: Set chat active status
-      description: Updates the active status of a chat. Can be used to archive or reactivate a chat.
+      description: |
+        Completes or reopens an external chat. Not available for direct chats (returns 400).
+
+        An internal chat can be changed by its owner, and by portal admins if the chat is public or they are its members. An external chat can be changed by its members, by portal admins, by users who can edit chats in the chat journal, and by any user while it has no members.
       parameters:
         - name: id
           required: true
@@ -314,13 +567,31 @@ paths:
           schema:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetActiveValueDto"
+            example:
+              value: false
       responses:
-        "200":
+        "201":
           description: Updated chat with active value
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ChatResponseDto"
+                allOf:
+                  - $ref: "#/components/schemas/ChatResponseDto"
+                  - $ref: "#/components/schemas/ChatUnreadDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chats
       security:
@@ -329,7 +600,7 @@ paths:
     post:
       operationId: ChatsController_handlePinChat
       summary: Pin a chat
-      description: Pins a chat to the top of the chat list for easy access. Pinned chats appear before unpinned ones.
+      description: Pins a chat to the top of the chat list of the current user. Pinned chats appear before unpinned ones. Returns 400 if the chat is already pinned.
       parameters:
         - name: id
           required: true
@@ -339,12 +610,17 @@ paths:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
       responses:
-        "200":
+        "201":
           description: Id of pinned chat
           content:
-            application/json:
+            text/html:
               schema:
                 type: string
+                example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - chats
       security:
@@ -363,12 +639,15 @@ paths:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
       responses:
-        "200":
+        "201":
           description: Id of unpinned chat
           content:
-            application/json:
+            text/html:
               schema:
                 type: string
+                example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - chats
       security:
@@ -377,7 +656,7 @@ paths:
     post:
       operationId: ChatsController_handleMuteChat
       summary: Mute chat notifications
-      description: Mutes notifications for a specific chat. The user will no longer receive push notifications for new messages in this chat.
+      description: Mutes notifications for a specific chat until the time in `muteUntil`. The user will not receive push notifications for new messages in this chat until then.
       parameters:
         - name: id
           required: true
@@ -386,13 +665,25 @@ paths:
           schema:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MuteChatDto"
+            example:
+              muteUntil: forever
       responses:
-        "200":
+        "201":
           description: Chat settings
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatSettingsDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - chats
       security:
@@ -411,12 +702,14 @@ paths:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
       responses:
-        "200":
-          description: Chat settings
+        "201":
+          description: Chat settings. The body is empty if the current user has never pinned or muted this chat.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatSettingsDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - chats
       security:
@@ -425,7 +718,10 @@ paths:
     get:
       operationId: MessagesController_handleGetMessages
       summary: Get messages from a chat
-      description: Retrieves a paginated list of messages from a specific chat. Supports filtering by timestamp and limiting results.
+      description: |
+        Retrieves a list of messages from a specific chat, the newest first. Supports filtering by timestamp and limiting results.
+
+        In an internal chat, available to its members and owner, and in a public chat also to portal admins. In an external chat, available to every user of the workspace.
       parameters:
         - name: chatId
           required: true
@@ -454,11 +750,12 @@ paths:
           description: Maximum number of messages to return
           schema:
             type: string
+            default: "20"
           example: "50"
         - name: unreadFirst
           required: false
           in: query
-          description: When set to 'true', returns unread messages first
+          description: "`true` returns the messages around the first unread one: about half of `limit` are newer, the others are older. If there are no unread messages, returns the newest ones. Works only without `lastTimestamp` and `firstTimestamp`. Omit the parameter to turn this off."
           schema:
             type: string
           example: "true"
@@ -471,6 +768,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/MessageResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -478,7 +781,10 @@ paths:
     post:
       operationId: MessagesController_handleCreateMessage
       summary: Send a new message
-      description: Creates and sends a new message to a chat. Supports text messages, attachments, replies, and mentions.
+      description: |
+        Creates and sends a new message to a chat. Supports text messages, attachments, replies, and mentions.
+
+        In an internal chat, available to its members and owner, and in a public chat also to portal admins. In an external chat, available to its members, to portal admins, to users who can edit chats in the chat journal, and to any user while the chat has no members.
       parameters: []
       requestBody:
         required: true
@@ -492,12 +798,22 @@ paths:
               message: "Hello, world!"
               type: MESSAGE
       responses:
-        "200":
-          description: The created message
+        "201":
+          description: The created message. If the message cannot be saved, the answer is an object with `error` (the reason) and `data` (the message from the request).
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MessageResponseDto"
+                oneOf:
+                  - $ref: "#/components/schemas/MessageResponseDto"
+                  - $ref: "#/components/schemas/MessageNotSavedDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -505,7 +821,10 @@ paths:
     patch:
       operationId: MessagesController_handleUpdateMessage
       summary: Edit a message
-      description: Updates the content of an existing message. Only the message author can edit their messages.
+      description: |
+        Updates the text and files of an existing message. Only the message author can edit their messages. An omitted `message` or `attachedFiles` stays as it is.
+
+        In a message from an external client, other users who can write to the chat can change only the moderation fields of `meta`.
       parameters: []
       requestBody:
         required: true
@@ -513,11 +832,12 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/MessageDto"
+              $ref: "#/components/schemas/UpdateMessageDto"
             example:
               id: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
               chatId: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
               message: "Updated message text"
+              type: MESSAGE
       responses:
         "200":
           description: The updated message
@@ -525,6 +845,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -546,14 +874,20 @@ paths:
               chatId: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
               messagesIds: ["msg-id-1", "msg-id-2"]
       responses:
-        "200":
+        "201":
           description: Confirmation of messages marked as read
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/MessagesIdsChatIdDto"
+                $ref: "#/components/schemas/ReadMessagesResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -562,7 +896,10 @@ paths:
     get:
       operationId: MessagesController_handleGoToMessage
       summary: Navigate to a specific message
-      description: Retrieves messages surrounding a specific message, useful for jumping to a message in context (e.g., from search results or replies).
+      description: |
+        Retrieves messages surrounding a specific message, useful for jumping to a message in context (e.g., from search results or replies). The newest messages come first.
+
+        In an internal chat, available to its members and owner, and in a public chat also to portal admins. In an external chat, available to every user of the workspace.
       parameters:
         - name: id
           required: true
@@ -574,19 +911,28 @@ paths:
         - name: limit
           required: false
           in: query
-          description: Number of messages to return before and after the target message
+          description: Number of messages to return, about half of them before and half after the target message
           schema:
             type: number
+            default: 50
           example: 20
       responses:
         "200":
-          description: The messages before and after the message with the given id
+          description: The message with the given id and the messages before and after it
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/MessageResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -595,7 +941,10 @@ paths:
     post:
       operationId: MessagesController_handleForwardMessages
       summary: Forward messages
-      description: Forwards one or more messages to another chat. The forwarded messages will include a reference to the original sender.
+      description: |
+        Forwards one or more messages to another chat. The forwarded messages include a reference to the original message and its author in `ref`.
+
+        The current user must be able to read the source chat and to write to the destination chat. Ids of messages that do not exist are skipped. If none exist, returns 404.
       parameters: []
       requestBody:
         required: true
@@ -608,14 +957,22 @@ paths:
               chatId: "destination-chat-id"
               messagesIds: ["msg-id-1", "msg-id-2"]
       responses:
-        "200":
-          description: The forwarded messages
+        "201":
+          description: The forwarded messages, the oldest first
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/MessageResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -624,7 +981,10 @@ paths:
     get:
       operationId: MessagesController_handleGetPinnedMessages
       summary: Get pinned messages
-      description: Retrieves all messages that have been pinned in a specific chat. Pinned messages are important messages highlighted for easy reference.
+      description: |
+        Retrieves all messages that have been pinned in a specific chat, the last pinned first. Pinned messages are important messages highlighted for easy reference.
+
+        In an internal chat, available to its members and owner, and in a public chat also to portal admins. In an external chat, available to every user of the workspace.
       parameters:
         - name: chatId
           required: true
@@ -642,6 +1002,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/MessageResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -650,7 +1016,10 @@ paths:
     post:
       operationId: MessagesController_handlePinMessage
       summary: Pin a message
-      description: Pins a message in the chat for easy reference. Pinned messages are highlighted and can be quickly accessed by all chat members.
+      description: |
+        Pins a message in the chat for easy reference. Pinned messages are highlighted and can be quickly accessed by all chat members. Returns 400 if the message is already pinned.
+
+        In an internal chat, available to its members and owner, and in a public chat also to portal admins. In an external chat, available to its members, to portal admins, to users who can edit chats in the chat journal, and to any user while the chat has no members.
       parameters:
         - name: id
           required: true
@@ -660,12 +1029,20 @@ paths:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
       responses:
-        "200":
+        "201":
           description: The pinned message
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -674,7 +1051,10 @@ paths:
     post:
       operationId: MessagesController_handleUnpinMessage
       summary: Unpin a message
-      description: Removes the pinned status from a message. The message will remain in the chat but will no longer be highlighted.
+      description: |
+        Removes the pinned status from a message. The message will remain in the chat but will no longer be highlighted.
+
+        In an internal chat, available to its members and owner, and in a public chat also to portal admins. In an external chat, available to its members, to portal admins, to users who can edit chats in the chat journal, and to any user while the chat has no members.
       parameters:
         - name: id
           required: true
@@ -684,12 +1064,18 @@ paths:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
       responses:
-        "200":
+        "201":
           description: The unpinned message
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -698,18 +1084,17 @@ paths:
     delete:
       operationId: MessagesController_handleDeleteMessages
       summary: Delete multiple messages
-      description: Deletes multiple messages at once. Only message authors or chat administrators can delete messages.
+      description: Deletes multiple messages at once. Users can delete their own messages, portal admins can delete any message of the chats they can write to. Ids of messages that do not exist are skipped. If none exist, returns 404.
       parameters: []
       requestBody:
         required: true
-        description: Array of message IDs to delete
+        description: The IDs of the messages to delete
         content:
           application/json:
             schema:
-              type: array
-              items:
-                type: string
-            example: ["msg-id-1", "msg-id-2", "msg-id-3"]
+              $ref: "#/components/schemas/DeleteMessagesDto"
+            example:
+              ids: ["msg-id-1", "msg-id-2", "msg-id-3"]
       responses:
         "200":
           description: The deleted messages
@@ -719,6 +1104,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/MessageResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -727,11 +1118,11 @@ paths:
     post:
       operationId: MessagesController_handleReadAll
       summary: Mark all messages as read
-      description: Marks all unread messages in a chat as read. Useful for quickly clearing unread message counts.
+      description: Marks all unread messages in a chat as read. Without `chatId`, marks the messages in all internal chats (private, public, group and direct) of the current user as read. Useful for quickly clearing unread message counts.
       parameters: []
       requestBody:
         required: true
-        description: The chat to mark as fully read
+        description: The chat to mark as fully read. Send `{}` for all internal chats.
         content:
           application/json:
             schema:
@@ -739,14 +1130,20 @@ paths:
             example:
               chatId: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
       responses:
-        "200":
-          description: Confirmation that all messages in the chat have been marked as read
+        "201":
+          description: Confirmation that the messages have been marked as read
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ChatIdDto"
+                $ref: "#/components/schemas/ReadAllResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -755,7 +1152,7 @@ paths:
     delete:
       operationId: MessagesController_handleDeleteMessage
       summary: Delete a message
-      description: Deletes a single message from a chat. Only the message author or chat administrators can delete messages.
+      description: Deletes a single message from a chat. Users can delete their own messages, portal admins can delete any message of the chats they can write to.
       parameters:
         - name: id
           required: true
@@ -771,6 +1168,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - messages
       security:
@@ -790,6 +1193,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ExternalLineResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - external-lines
       security:
@@ -812,12 +1217,16 @@ paths:
               phoneNumber: "+1234567890"
               externalId: "support-line-001"
       responses:
-        "200":
+        "201":
           description: The created external line
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExternalLineResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - external-lines
       security:
@@ -837,11 +1246,15 @@ paths:
           example: "659ff121fd62e43063340f2f"
       responses:
         "200":
-          description: The external line
+          description: The external line. The body is empty if there is no line with this id.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExternalLineResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - external-lines
       security:
@@ -849,7 +1262,7 @@ paths:
     delete:
       operationId: ExternalLinesController_deleteExternalLineById
       summary: Delete an external line
-      description: Permanently deletes an external communication line. This will disconnect the integration.
+      description: Permanently deletes an external communication line. This will disconnect the integration. Available to portal admins and owners.
       parameters:
         - name: id
           required: true
@@ -865,6 +1278,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExternalLineResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       tags:
         - external-lines
       security:
@@ -872,7 +1291,7 @@ paths:
     patch:
       operationId: ExternalLinesController_updateExternalLine
       summary: Update an external line
-      description: Updates the configuration of an existing external communication line.
+      description: Updates the name and icon of an existing external communication line. Changes only the fields you send. Available to portal admins and owners.
       parameters:
         - name: id
           required: true
@@ -891,7 +1310,6 @@ paths:
             example:
               name: "Updated Support Line"
               icon: "https://example.com/new-icon.png"
-              externalId: "support-line-001"
       responses:
         "200":
           description: The updated external line
@@ -899,6 +1317,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExternalLineResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       tags:
         - external-lines
       security:
@@ -907,7 +1331,7 @@ paths:
     post:
       operationId: TelephonyController_handleCallStart
       summary: Start a phone call
-      description: Initiates a new phone call event. Used to track and manage telephony integration calls.
+      description: Shows a call in the Uspacy interface of the user from `auth_user_id`. The method does not make the call itself. Used to track and manage telephony integration calls.
       parameters: []
       requestBody:
         required: true
@@ -926,8 +1350,12 @@ paths:
               time: "2024-01-30T10:00:00Z"
               status: "started"
       responses:
-        "200":
-          description: Call started successfully
+        "201":
+          description: Call started successfully. The body is empty.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - telephony
       security:
@@ -936,7 +1364,7 @@ paths:
     post:
       operationId: TelephonyController_handleCallEnd
       summary: End a phone call
-      description: Records the end of a phone call event. Used to update call records with duration and status.
+      description: Tells the Uspacy interface of the user from `auth_user_id` that the call has ended. The method does not end the call itself.
       parameters: []
       requestBody:
         required: true
@@ -955,8 +1383,12 @@ paths:
               time: "2024-01-30T10:05:00Z"
               status: "completed"
       responses:
-        "200":
-          description: Call ended successfully
+        "201":
+          description: Call ended successfully. The body is empty.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - telephony
       security:
@@ -965,29 +1397,30 @@ paths:
     get:
       operationId: SearchController_handleSearchMessages
       summary: Search messages globally
-      description: Searches for messages across all chats accessible to the authenticated user. Supports filtering by date and limiting results.
+      description: Searches for messages across all chats where the authenticated user is a member or the owner. Supports filtering by date and limiting results. The newest messages come first.
       parameters:
         - name: query
           required: true
           in: query
-          description: The search query string to match against message content
+          description: Text the message contains, case-insensitive
           schema:
             type: string
           example: "meeting tomorrow"
         - name: limit
-          required: true
+          required: false
           in: query
           description: Maximum number of results to return
           schema:
             type: string
+            default: "20"
           example: "20"
         - name: date
-          required: true
+          required: false
           in: query
-          description: Filter messages by date (ISO 8601 format)
+          description: Unix time in milliseconds. Returns messages from this moment to the end of the same day.
           schema:
             type: string
-          example: "2024-01-30"
+          example: "1706572800000"
       responses:
         "200":
           description: List of matching messages
@@ -997,6 +1430,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/MessageResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - search
       security:
@@ -1005,12 +1442,15 @@ paths:
     get:
       operationId: SearchController_handleSearchAll
       summary: Search within a specific chat
-      description: Searches for messages, files, and links within a specific chat. Returns categorized results for easy filtering.
+      description: |
+        Searches for messages, files, and links within a specific chat. Returns categorized results for easy filtering.
+
+        In an internal chat, available to its members and owner, and in a public chat also to portal admins. In an external chat, available to every user of the workspace.
       parameters:
         - name: query
           required: true
           in: query
-          description: The search query string to match against chat content
+          description: The search query string to match against chat content. An empty value returns all files and links of the chat and no messages.
           schema:
             type: string
           example: "project update"
@@ -1022,19 +1462,50 @@ paths:
             type: string
           example: "76bfc2ff-207c-4b5a-8543-f7009b7f8872"
         - name: limit
-          required: true
+          required: false
           in: query
           description: Maximum number of results to return per category
           schema:
             type: number
           example: 20
         - name: date
-          required: true
+          required: false
           in: query
-          description: Filter results by date (ISO 8601 format)
+          description: Unix time in milliseconds. Returns results from this moment to the end of the same day.
           schema:
             type: string
-          example: "2024-01-30"
+          example: "1706572800000"
+        - name: type
+          required: false
+          in: query
+          description: Search only in one category. The lists of the other categories are empty.
+          schema:
+            type: string
+            enum:
+              - messages
+              - files
+              - links
+        - name: messagesMeta
+          required: false
+          in: query
+          description: Page of messages as a JSON string with `limit` and `page`
+          schema:
+            type: string
+          example: '{"limit":5,"page":1}'
+        - name: filesMeta
+          required: false
+          in: query
+          description: Page of files as a JSON string with `limit` and `page`
+          schema:
+            type: string
+          example: '{"limit":5,"page":1}'
+        - name: linksMeta
+          required: false
+          in: query
+          description: Page of links as a JSON string with `limit` and `page`
+          schema:
+            type: string
+          example: '{"limit":5,"page":1}'
       responses:
         "200":
           description: Search results categorized by messages, files, and links
@@ -1042,6 +1513,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - search
       security:
@@ -1050,14 +1529,18 @@ paths:
     get:
       operationId: UserSettingsController_get
       summary: Get user settings
-      description: Returns the current user's messenger settings.
+      description: Returns the current user's messenger settings in an array with one item. The array is empty until the user changes the settings for the first time.
       responses:
         "200":
           description: The user settings
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserSettingsDto"
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserSettingsResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - user-settings
       security:
@@ -1065,6 +1548,7 @@ paths:
     patch:
       operationId: UserSettingsController_update
       summary: Update user settings
+      description: Changes the current user's messenger settings. An omitted field stays as it is.
       requestBody:
         required: true
         content:
@@ -1077,7 +1561,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserSettingsDto"
+                $ref: "#/components/schemas/UserSettingsResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - user-settings
       security:
@@ -1086,30 +1572,37 @@ paths:
     get:
       operationId: QuickRepliesController_index
       summary: Get quick replies list
+      description: Returns quick replies, the newest first. Portal admins and owners get all quick replies of the workspace. Other users get their own quick replies, those available to them, and those available to all users.
       parameters:
         - name: page
           in: query
+          description: Page number, starts from 1
           schema:
             type: integer
+            default: 1
         - name: list
           in: query
           description: Page size, or `all` to return everything
           schema:
             type: string
+            default: "20"
         - name: ownerId
           in: query
+          description: Ids of the users who created the quick replies. Repeat the parameter for each id.
           schema:
             type: array
             items:
               type: integer
         - name: availableForUsers
           in: query
+          description: User ids. Repeat the parameter for each id. Returns the quick replies available to at least one of them, and those available to all users.
           schema:
             type: array
             items:
               type: integer
         - name: availableInExternalLines
           in: query
+          description: External line ids. Repeat the parameter for each id. Returns the quick replies available in at least one of them.
           schema:
             type: array
             items:
@@ -1120,13 +1613,62 @@ paths:
             type: array
             items:
               $ref: "#/components/schemas/QuickReplyStatus"
+        - name: type
+          in: query
+          description: Type of the quick replies. Without it, returns both types.
+          schema:
+            $ref: "#/components/schemas/QuickReplyType"
+        - name: createdAt[0][0]
+          in: query
+          description: Start of the creation period, unix time in seconds. Works only together with `createdAt[0][1]`.
+          schema:
+            type: integer
+          example: 1709043064
+        - name: createdAt[0][1]
+          in: query
+          description: End of the creation period, unix time in seconds. Works only together with `createdAt[0][0]`.
+          schema:
+            type: integer
+          example: 1709129464
+        - name: includeOutOfQuota
+          in: query
+          description: "`true` also returns the quick replies over the limit of the workspace's plan. Their `message` is empty. Omit the parameter to turn this off."
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          description: Field and order to sort by, for example `sortBy[name]=asc`
+          style: deepObject
+          explode: true
+          schema:
+            type: object
+            properties:
+              name:
+                $ref: "#/components/schemas/SortOrder"
+              createdAt:
+                $ref: "#/components/schemas/SortOrder"
+              ownerId:
+                $ref: "#/components/schemas/SortOrder"
+              status:
+                $ref: "#/components/schemas/SortOrder"
         - name: q
           in: query
+          description: Text to search for in the name, case-insensitive
           schema:
             type: string
       responses:
         "200":
           description: List of quick replies
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickRepliesPageDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "402":
+          $ref: "#/components/responses/PaymentRequired"
       tags:
         - quick-replies
       security:
@@ -1134,6 +1676,7 @@ paths:
     post:
       operationId: QuickRepliesController_create
       summary: Create a quick reply
+      description: Available to portal admins and owners. Returns 402 if the workspace's plan does not include quick replies or the limit of active ones is reached.
       requestBody:
         required: true
         content:
@@ -1143,6 +1686,18 @@ paths:
       responses:
         "201":
           description: Created quick reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickReplyResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "402":
+          $ref: "#/components/responses/PaymentRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
       tags:
         - quick-replies
       security:
@@ -1152,14 +1707,30 @@ paths:
       - name: id
         in: path
         required: true
+        description: Quick reply id
         schema:
           type: string
     get:
       operationId: QuickRepliesController_get
       summary: Get a quick reply
+      description: Available to the owner of the quick reply, to portal admins and owners, and to the users from `availableForUsers`. Returns 402 if the quick reply is over the limit of the workspace's plan.
       responses:
         "200":
           description: The quick reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickReplyResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "402":
+          $ref: "#/components/responses/PaymentRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - quick-replies
       security:
@@ -1167,6 +1738,7 @@ paths:
     patch:
       operationId: QuickRepliesController_update
       summary: Update a quick reply
+      description: Changes only the fields you send. Available to the owner of the quick reply and to portal admins and owners.
       requestBody:
         required: true
         content:
@@ -1176,6 +1748,18 @@ paths:
       responses:
         "200":
           description: Updated quick reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickReplyResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - quick-replies
       security:
@@ -1183,9 +1767,18 @@ paths:
     delete:
       operationId: QuickRepliesController_delete
       summary: Delete a quick reply
+      description: Available to the owner of the quick reply and to portal admins and owners.
       responses:
-        "204":
-          description: No content
+        "200":
+          description: Deleted. The body is empty.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - quick-replies
       security:
@@ -1194,10 +1787,12 @@ paths:
     patch:
       operationId: QuickRepliesController_updateStatus
       summary: Change a quick reply status
+      description: Available to the owner of the quick reply and to portal admins and owners. Returns 402 if the limit of active quick replies is reached.
       parameters:
         - name: id
           in: path
           required: true
+          description: Quick reply id
           schema:
             type: string
         - name: status
@@ -1208,6 +1803,20 @@ paths:
       responses:
         "200":
           description: Updated quick reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickReplyResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "402":
+          $ref: "#/components/responses/PaymentRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - quick-replies
       security:
@@ -1216,6 +1825,7 @@ paths:
     post:
       operationId: ChatEntityRelationsController_create
       summary: Link a chat to a CRM entity
+      description: Links a chat to an entity. The user must be able to read the chat. Returns 409 if the link already exists.
       requestBody:
         required: true
         content:
@@ -1225,6 +1835,20 @@ paths:
       responses:
         "201":
           description: Created relation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatEntityRelationResponseDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
       tags:
         - chat-entity-relations
       security:
@@ -1232,19 +1856,34 @@ paths:
     get:
       operationId: ChatEntityRelationsController_findByChat
       summary: Get entity relations for a chat
+      description: The user must be able to read the chat.
       parameters:
         - name: chatId
           in: query
           required: true
+          description: Chat id
           schema:
             type: string
         - name: entityType
           in: query
+          description: Return only the links to entities of this type
           schema:
             type: string
       responses:
         "200":
           description: List of relations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatEntityRelationResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chat-entity-relations
       security:
@@ -1253,20 +1892,31 @@ paths:
     get:
       operationId: ChatEntityRelationsController_findByEntity
       summary: Get relations by entity
+      description: Returns the links of an entity to the chats the user can read.
       parameters:
         - name: entityType
           in: query
           required: true
+          description: Entity type, for example `task`
           schema:
             type: string
         - name: entityId
           in: query
           required: true
+          description: Entity id
           schema:
             type: string
       responses:
         "200":
           description: List of relations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatEntityRelationResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - chat-entity-relations
       security:
@@ -1274,25 +1924,39 @@ paths:
     delete:
       operationId: ChatEntityRelationsController_deleteByEntity
       summary: Delete a relation by entity
+      description: The user must be able to read the chat.
       parameters:
         - name: chatId
           in: query
           required: true
+          description: Chat id
           schema:
             type: string
         - name: entityType
           in: query
           required: true
+          description: Entity type, for example `task`
           schema:
             type: string
         - name: entityId
           in: query
           required: true
+          description: Entity id
           schema:
             type: string
       responses:
-        "204":
-          description: No content
+        "200":
+          description: The deleted relation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedRelationDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chat-entity-relations
       security:
@@ -1301,20 +1965,31 @@ paths:
     get:
       operationId: ChatEntityRelationsController_chatsByEntity
       summary: Get chats linked to an entity
+      description: Returns the chats linked to an entity that the user can read.
       parameters:
         - name: entityType
           in: query
           required: true
+          description: Entity type, for example `task`
           schema:
             type: string
         - name: entityId
           in: query
           required: true
+          description: Entity id
           schema:
             type: string
       responses:
         "200":
           description: List of chats
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatResponseDto"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
       tags:
         - chat-entity-relations
       security:
@@ -1323,15 +1998,29 @@ paths:
     delete:
       operationId: ChatEntityRelationsController_delete
       summary: Delete a relation by ID
+      description: The user must be able to read the chat.
       parameters:
         - name: id
           in: path
           required: true
+          description: Relation id
           schema:
             type: string
       responses:
-        "204":
-          description: No content
+        "200":
+          description: The deleted relation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedRelationDto"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       tags:
         - chat-entity-relations
       security:
@@ -1381,6 +2070,83 @@ components:
       enum:
         - active
         - inactive
+    QuickReplyType:
+      type: string
+      enum:
+        - messenger
+        - mail
+      description: "`messenger` - for chats (default for a new quick reply), `mail` - for letters"
+    QuickReplyMessageFormat:
+      type: string
+      enum:
+        - markdown
+        - html
+        - html_template
+      description: Format of `message`. A new quick reply gets `markdown` by default.
+    SortOrder:
+      type: string
+      enum:
+        - asc
+        - desc
+    QuickReplyFile:
+      type: object
+      description: An uploaded file attached to the quick reply
+      required:
+        - id
+        - creatorId
+        - entityType
+        - lastModified
+        - originalFilename
+        - size
+        - url
+        - uploadId
+      properties:
+        id:
+          type: number
+          description: File id
+          example: 1
+        creatorId:
+          type: number
+          description: Id of the user who uploaded the file
+          example: 1
+        entityId:
+          type: number
+          nullable: true
+          example: null
+        entityType:
+          type: string
+          enum:
+            - widget
+            - chat
+            - chat_message
+            - email_file
+          example: chat_message
+        lastModified:
+          type: number
+          example: 1613491200000
+        originalFilename:
+          type: string
+          example: file.jpg
+        size:
+          type: number
+          description: Size in bytes
+          example: 1024
+        url:
+          type: string
+          example: https://example.com/file.jpg
+        width:
+          type: number
+          nullable: true
+          description: Image width in pixels
+          example: 800
+        height:
+          type: number
+          nullable: true
+          description: Image height in pixels
+          example: 600
+        uploadId:
+          type: string
+          example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
     QuickReplyCreateDto:
       type: object
       required:
@@ -1389,33 +2155,150 @@ components:
       properties:
         name:
           type: string
+          maxLength: 50
         message:
           type: string
         availableForUsers:
           type: array
           items:
             type: integer
+          description: Ids of the users who can use the quick reply. An empty list means all users.
         availableInExternalLines:
           type: array
           items:
             type: string
             description: External line ID (Mongo ObjectId)
+        type:
+          $ref: "#/components/schemas/QuickReplyType"
+        mailTheme:
+          type: string
+          description: Subject of the letter, for the `mail` type
+        messageFormat:
+          $ref: "#/components/schemas/QuickReplyMessageFormat"
+        attachmentFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuickReplyFile"
     QuickReplyUpdateDto:
       type: object
       description: Partial update — all fields optional.
       properties:
         name:
           type: string
+          maxLength: 50
         message:
           type: string
         availableForUsers:
           type: array
           items:
             type: integer
+          description: Ids of the users who can use the quick reply. An empty list means all users.
         availableInExternalLines:
           type: array
           items:
             type: string
+        type:
+          $ref: "#/components/schemas/QuickReplyType"
+        mailTheme:
+          type: string
+          description: Subject of the letter, for the `mail` type
+        messageFormat:
+          $ref: "#/components/schemas/QuickReplyMessageFormat"
+        attachmentFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuickReplyFile"
+    QuickReplyResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 659ff121fd62e43063340f2f
+        name:
+          type: string
+          example: Greeting
+        message:
+          type: string
+          description: Text of the quick reply. Empty if `isOutOfQuota` is true.
+          example: Hello! How can we help you?
+        availableForUsers:
+          type: array
+          items:
+            type: integer
+          description: Ids of the users who can use the quick reply. An empty list means all users.
+        availableInExternalLines:
+          type: array
+          items:
+            type: string
+          description: Ids of the external lines where the quick reply is available
+        ownerId:
+          type: integer
+          description: Id of the user who created the quick reply
+          example: 1
+        portal:
+          type: string
+          description: Workspace domain
+          example: domain.uspacy.ua
+        status:
+          $ref: "#/components/schemas/QuickReplyStatus"
+        type:
+          $ref: "#/components/schemas/QuickReplyType"
+        mailTheme:
+          type: string
+          description: Subject of the letter. Absent if it is not set.
+        messageFormat:
+          $ref: "#/components/schemas/QuickReplyMessageFormat"
+        attachmentFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuickReplyFile"
+        createdAt:
+          type: integer
+          description: Unix time in milliseconds
+          example: 1709043064088
+        updatedAt:
+          type: integer
+          description: Unix time in milliseconds
+          example: 1709043064088
+        isOutOfQuota:
+          type: boolean
+          description: Whether the quick reply is over the limit of the workspace's plan. Absent if the plan has no limit.
+    QuickRepliesPageDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuickReplyResponseDto"
+        meta:
+          type: object
+          properties:
+            currentPage:
+              type: integer
+              example: 1
+            from:
+              type: integer
+              description: Number of the first item on the page, 0 if there are no items
+              example: 1
+            to:
+              type: integer
+              example: 20
+            perPage:
+              description: Page size. A string if the request has `list` with a number.
+              oneOf:
+                - type: integer
+                - type: string
+              example: 20
+            lastPage:
+              type: integer
+              example: 3
+            total:
+              type: integer
+              example: 57
+            totalActive:
+              type: integer
+              description: Number of active quick replies that match the filters other than `statuses`
+              example: 50
     CreateChatEntityRelationDto:
       type: object
       required:
@@ -1435,6 +2318,44 @@ components:
           type: string
           example: "123"
           description: The entity ID from the external service
+    ChatEntityRelationResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 659ff121fd62e43063340f2f
+          description: Relation id
+        chatId:
+          type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+          description: The linked chat ID
+        entityType:
+          type: string
+          example: task
+          description: The type of the linked entity
+        entityId:
+          type: string
+          example: "123"
+          description: The linked entity ID
+        portal:
+          type: string
+          example: domain.uspacy.ua
+          description: Workspace domain
+        createdBy:
+          type: integer
+          example: 1
+          description: Id of the user who created the relation
+        createdAt:
+          type: integer
+          example: 1709043064088
+          description: Unix time in milliseconds
+    DeletedRelationDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 659ff121fd62e43063340f2f
+          description: Id of the deleted relation
     UserSettingsDto:
       type: object
       properties:
@@ -1444,6 +2365,18 @@ components:
         isExternalMsgSoundEnabled:
           type: boolean
           description: Indicates if the external message sound is enabled
+    UserSettingsResponseDto:
+      allOf:
+        - type: object
+          properties:
+            id:
+              type: string
+              example: 659ff121fd62e43063340f2f
+            authUserId:
+              type: integer
+              description: User id
+              example: 1
+        - $ref: "#/components/schemas/UserSettingsDto"
     ExternalLineResponseDto:
       type: object
       properties:
@@ -1487,8 +2420,10 @@ components:
       type: object
       properties:
         id:
-          type: object
           description: Attached file id
+          oneOf:
+            - type: number
+            - type: string
           example: 1
         entityId:
           type: string
@@ -1507,9 +2442,9 @@ components:
           description: Attached file original filename
           example: file.jpg
         size:
-          type: string
-          description: Attached file size
-          example: "1024"
+          type: number
+          description: Attached file size in bytes
+          example: 1024
         url:
           type: string
           description: Attached file url
@@ -1549,8 +2484,8 @@ components:
           description: Entity
         name:
           type: string
-          description: Entity id
-          example: 659ff121fd62e43063340f2f
+          description: Entity name
+          example: John Smith
         pictureUrl:
           type: string
           description: Entity picture url
@@ -1564,8 +2499,6 @@ components:
         - service
         - entity
         - name
-        - pictureUrl
-        - entityId
     Reference:
       type: object
       properties:
@@ -1593,21 +2526,31 @@ components:
           description: Text post or stories or whatever
           example: Hello, world!
         attachedFiles:
-          description: Attached files url
-          example: https://example.com/file.jpg
+          description: Attached files
           type: array
           items:
-            type: string
+            type: object
+            properties:
+              type:
+                type: string
+                example: image
+              url:
+                type: string
+                example: https://example.com/file.jpg
         url:
           type: string
           description: Post or stories url
           example: https://www.instagram.com
-      required:
-        - text
-        - attachedFiles
-        - url
+        entityId:
+          description: Entity id. In a message about a chat member, the user id.
+          oneOf:
+            - type: number
+            - type: string
+          example: 1
     MessageMeta:
       type: object
+      additionalProperties: true
+      description: Any additional data of the message. The fields below are the usual ones, all of them are optional. A `SYSTEM` message about a chat member has `entity` = `member` and `type` = `added`, `removed` or `left`.
       properties:
         entity:
           type: string
@@ -1622,16 +2565,7 @@ components:
           type: string
           description: Account image url
         body:
-          description: Body entity
-          type: array
-          items:
-            $ref: "#/components/schemas/MetaBody"
-      required:
-        - entity
-        - type
-        - accountName
-        - accountImage
-        - body
+          $ref: "#/components/schemas/MetaBody"
     MessageResponseDto:
       type: object
       properties:
@@ -1643,6 +2577,10 @@ components:
           type: number
           example: 1709043064088
           description: Timestamp of message
+        authorId:
+          type: number
+          example: 1
+          description: Id of the user who sent the message
         message:
           type: string
           example: Hello, world!
@@ -1653,26 +2591,31 @@ components:
             - MESSAGE
             - AUDIO
             - VIDEO
+            - VOICE
             - GIF
             - SYSTEM
+            - FORM_SUBMISSION
           example: MESSAGE
-          description: Message type
+          description: Message type. Absent in a forwarded message.
         chatId:
           type: string
           example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
           description: Chat id
+        parentMessage:
+          type: object
+          description: The message this one replies to, with the same fields as this one. In `lastMessage` of `GET /messenger/v1/chats/{id}`, only its id.
         readBy:
           example:
             - 1
             - 2
             - 3
             - 4
-          description: Members ids
+          description: Ids of the users who have read the message
           type: array
           items:
             type: number
         externalLine:
-          description: External line
+          description: External line. In `lastMessage` of `GET /messenger/v1/chats/{id}`, only its id.
           allOf:
             - $ref: "#/components/schemas/ExternalLineResponseDto"
         attachedFiles:
@@ -1694,17 +2637,162 @@ components:
           description: External id
           example: "123456"
         ref:
-          description: Reference
+          description: The original message, in a forwarded message
           allOf:
             - $ref: "#/components/schemas/Reference"
+        mentioned:
+          description: Ids of the mentioned users
+          type: array
+          items:
+            type: number
+          example:
+            - 1
         meta:
-          description: MessageMeta
-          allOf:
-            - $ref: "#/components/schemas/MessageMeta"
+          $ref: "#/components/schemas/MessageMeta"
+        status:
+          $ref: "#/components/schemas/MessageStatus"
+        statusText:
+          type: string
+          description: Text for the status, for example the reason of an error
+        updateTimestamp:
+          type: number
+          example: 1709043064088
+          description: Time of the last edit. Absent if the message was not edited.
+        formData:
+          description: Fields of a submitted form
+          type: array
+          items:
+            $ref: "#/components/schemas/FormMessageData"
+        referral:
+          $ref: "#/components/schemas/ReferralResponseDto"
+    MessageStatus:
+      type: string
+      enum:
+        - sent
+        - delivered
+        - read
+        - error
+      description: Delivery status of a message in an external chat
+    MessageNotSavedDto:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Why the message was not saved
+        data:
+          $ref: "#/components/schemas/MessageDto"
+    FormMessageData:
+      type: object
+      properties:
+        label:
+          type: string
+          description: Field label
+          example: Name
+        type:
+          type: string
+          description: Field type
+          example: string
+        value:
+          description: Field value
+    ReferralAd:
+      type: object
       required:
-        - message
-        - chatId
-        - externalLine
+        - id
+      properties:
+        id:
+          type: string
+          maxLength: 512
+          description: Ad id
+          example: "33331112221111"
+        name:
+          type: string
+          maxLength: 512
+          description: Ad name
+          example: Test ad
+        campaignId:
+          type: string
+          maxLength: 512
+          example: "23850000000000001"
+        campaignName:
+          type: string
+          maxLength: 512
+          example: Spring sale
+        adGroupId:
+          type: string
+          maxLength: 512
+          description: Ad group id (ad set in Meta)
+          example: "23850000000000002"
+        adGroupName:
+          type: string
+          maxLength: 512
+          description: Ad group name (ad set in Meta)
+          example: Kyiv 25-45
+        extra:
+          type: object
+          description: Other ad identifiers, up to 20 keys. A key has up to 64 Latin letters, digits and `_` and starts with a letter. A value has up to 512 characters.
+          additionalProperties:
+            type: string
+          example:
+            leadId: "1234567890"
+    ReferralUtm:
+      type: object
+      properties:
+        source:
+          type: string
+          maxLength: 512
+          example: google
+        medium:
+          type: string
+          maxLength: 512
+          example: cpc
+        campaign:
+          type: string
+          maxLength: 512
+          example: spring_sale
+        term:
+          type: string
+          maxLength: 512
+          example: crm
+        content:
+          type: string
+          maxLength: 512
+          example: banner_a
+    ReferralDto:
+      type: object
+      description: The ad or UTM tags the client came from. Only for external chats, others return 400. At least one of `ad` and `utm` is required.
+      properties:
+        ad:
+          $ref: "#/components/schemas/ReferralAd"
+        utm:
+          $ref: "#/components/schemas/ReferralUtm"
+    ReferralResponseDto:
+      type: object
+      description: The ad or UTM tags the client came from. Absent if there are none.
+      properties:
+        id:
+          type: string
+          example: 659ff121fd62e43063340f2f
+        chatId:
+          type: string
+          example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+        messageId:
+          type: string
+          description: Id of the message with these tags. Absent if the tags belong to the whole chat.
+          example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+        portal:
+          type: string
+          description: Workspace domain
+          example: domain.uspacy.ua
+        ad:
+          $ref: "#/components/schemas/ReferralAd"
+        utm:
+          $ref: "#/components/schemas/ReferralUtm"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     ChatMeta:
       type: object
       properties:
@@ -1731,15 +2819,28 @@ components:
         - value
     ChatSettingsDto:
       type: object
+      description: Settings of the chat for the current user
       properties:
+        _id:
+          type: string
+          description: Settings id. Absent in the chats list.
+          example: 659ff121fd62e43063340f2f
+        userId:
+          type: number
+          description: User id. Absent in the chats list.
+          example: 1
+        chatId:
+          type: string
+          description: Chat id. Absent in the chats list.
+          example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
         muteUntil:
-          example: forever
-          description: Mute until
-          type: array
-          items:
-            type: number
-      required:
-        - muteUntil
+          type: number
+          description: Notifications are off until this time, unix time in milliseconds. `forever` is saved as a time 100 years ahead. Absent if the chat is not muted.
+          example: 1709043064088
+        pinnedTimestamp:
+          type: number
+          description: Time when the chat was pinned. Absent if the chat is not pinned.
+          example: 1709043064088
     ChatResponseDto:
       type: object
       properties:
@@ -1748,7 +2849,9 @@ components:
           example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
           description: Chat id
         members:
-          type: string
+          type: array
+          items:
+            type: number
           example:
             - 1
             - 2
@@ -1770,7 +2873,7 @@ components:
         pictureUrl:
           type: string
           example: https://example.com/picture.jpg
-          description: Chat picture url
+          description: Chat picture url. Absent if it is not set.
         type:
           type: string
           enum:
@@ -1784,12 +2887,11 @@ components:
         groupId:
           type: number
           example: 1
-          description: Group id
+          description: Group id. Absent if the chat does not belong to a group.
         portals:
           example:
-            - portal1
-            - portal2
-          description: Portals
+            - domain.uspacy.ua
+          description: Workspace domains
           type: array
           items:
             type: string
@@ -1807,45 +2909,164 @@ components:
         active:
           type: boolean
           example: true
-          description: Chat active
+          description: Chat active. False if an external chat is completed.
+        assigned:
+          type: boolean
+          example: false
+          description: Whether a user is responsible for an external chat. False if the chat waits for a user or is completed.
+        createdAt:
+          type: number
+          example: 1709043064088
+          description: Unix time in milliseconds
+        firstReplyAt:
+          type: number
+          example: 1709043064088
+          description: Time of the first reply from a user of the workspace. Absent if there is no reply yet.
+        operatorReactionTime:
+          type: number
+          example: 57154
+          description: Time from the creation of the chat to the first reply, in milliseconds. Absent if there is no reply yet.
+        lastMessageAuthorId:
+          type: number
+          example: 1
+          description: Id of the user who sent the last message
+        lastReferral:
+          $ref: "#/components/schemas/ReferralResponseDto"
+        generalSettings:
+          $ref: "#/components/schemas/ChatGeneralSettings"
+        responder:
+          type: array
+          items:
+            type: number
+          example:
+            - 1
+          description: Ids of the users who have written in the chat
+        answered:
+          type: array
+          items:
+            type: number
+          example:
+            - 1
+          description: The same list as `responder`. `GET /messenger/v1/chats/findAllByMeta` and `GET /messenger/v1/chat-entity-relations/chats-by-entity` return it instead of `responder`.
+    ChatUnreadDto:
+      type: object
+      properties:
         unreadCount:
           type: number
           example: 1
           description: Unread messages count
+        unreadMentions:
+          type: array
+          items:
+            type: string
+          example:
+            - 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+          description: Ids of the unread messages where the current user is mentioned
+    UserChatResponseDto:
+      description: A chat with the data of the current user
+      allOf:
+        - $ref: "#/components/schemas/ChatResponseDto"
+        - $ref: "#/components/schemas/ChatUnreadDto"
+        - type: object
+          properties:
+            pinned:
+              type: boolean
+              example: true
+              description: Pinned chat
+            pinnedTimestamp:
+              type: number
+              example: 1709043064088
+              description: Pinned timestamp. In the chats list, 0 if the chat is not pinned.
+            settings:
+              description: Chat settings. Null if the current user has never pinned or muted the chat. Absent in a new chat.
+              nullable: true
+              allOf:
+                - $ref: "#/components/schemas/ChatSettingsDto"
+    PageMeta:
+      type: object
+      properties:
+        currentPage:
+          type: integer
+          description: Page number, starts from 1
+          example: 1
+        from:
+          type: integer
+          example: 1
+        to:
+          type: integer
+          example: 20
+        perPage:
+          type: integer
+          example: 20
+        lastPage:
+          type: integer
+          example: 3
+        total:
+          type: integer
+          example: 57
+    ChatsPageDto:
+      type: object
+      title: Page of chats
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserChatResponseDto"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+    ExternalChatsPageDto:
+      type: object
+      title: Page of external chats
+      properties:
         pinned:
+          type: array
+          description: All pinned chats with this status. Only on the first page.
+          items:
+            $ref: "#/components/schemas/UserChatResponseDto"
+        data:
+          type: array
+          description: Chats of the page, the newest first. Pinned chats are here too.
+          items:
+            $ref: "#/components/schemas/UserChatResponseDto"
+        nextCursor:
+          type: string
+          nullable: true
+          description: Send it as `cursor` to get the next page. Null on the last page.
+        hasNext:
+          type: boolean
+          description: Whether there is a next page
+    ChatGeneralSettings:
+      type: object
+      properties:
+        anyoneCanChangeMembers:
           type: boolean
           example: true
-          description: Pinned chat
-        pinnedTimestamp:
-          type: number
-          example: 1709043064088
-          description: Pinned timestamp
-        setting:
-          description: Chat settings
-          allOf:
-            - $ref: "#/components/schemas/ChatSettingsDto"
-      required:
-        - id
-        - members
-        - timestamp
-        - ownerId
-        - name
-        - pictureUrl
-        - type
-        - groupId
-        - portals
-        - externalLines
-        - lastMessage
-        - meta
-        - active
-        - unreadCount
-        - pinned
-        - pinnedTimestamp
-        - setting
+          description: Whether the Uspacy interface lets any member change the list of members. Absent if it was never set.
+    SetActiveValueDto:
+      type: object
+      properties:
+        value:
+          type: boolean
+          description: "`false` completes the chat, its members stay. `true` reopens the chat and assigns it to the current user, who becomes its only member. Without `value`, the chat does not change."
+    MuteChatDto:
+      type: object
+      properties:
+        muteUntil:
+          description: Unix time in milliseconds until which the notifications are off, or `forever`. Without it, the chat is not muted.
+          oneOf:
+            - type: number
+            - type: string
+              enum:
+                - forever
+          example: forever
     CreateChatDto:
       type: object
       properties:
+        id:
+          type: string
+          description: Your own id for the new chat. Generated if omitted.
         members:
+          description: Members ids. For a direct chat, the ids of the current user and the other user.
           example:
             - 1
             - 2
@@ -1865,30 +3086,35 @@ components:
         ownerId:
           type: number
           example: 1
+          description: Owner id, the current user by default
         name:
           type: string
           example: Group name
         pictureUrl:
           type: string
-          example: Group description
+          example: https://example.com/picture.jpg
         groupId:
           type: number
           example: 1
-          description: Group id
+          description: Group id, for a chat of the `GROUP` type
         externalLines:
           example:
             - 659ff121fd62e43063340f2f
-          description: External lines
+          description: External line ids. Required for an external chat.
           type: array
           items:
             type: string
         meta:
-          description: Chat meta
+          description: Contacts of the client. Required for an external chat.
           type: array
           items:
             $ref: "#/components/schemas/ChatMeta"
+        assigned:
+          type: boolean
+          description: Whether a user is responsible for the external chat. By default true if the external chat has exactly one member.
+        referral:
+          $ref: "#/components/schemas/ReferralDto"
       required:
-        - members
         - type
     UpdateChatDto:
       type: object
@@ -1900,7 +3126,7 @@ components:
         ownerId:
           type: number
           example: 1
-          description: Owner id
+          description: Owner id. Ignored in a direct chat.
         name:
           type: string
           example: Chat name
@@ -1909,39 +3135,37 @@ components:
           type: string
           example: https://example.com/picture.jpg
           description: Chat picture url
-        groupId:
-          type: number
-          example: 1
-          description: Group id
-        portals:
-          type: array
-          items:
-            type: string
         members:
           example:
             - 1
             - 2
             - 3
             - 4
-          description: Members ids
+          description: Members ids. The list replaces all members. Ignored in a direct chat.
           type: array
           items:
             type: number
-        active:
-          type: boolean
-          example: true
-          description: Chat active
-        externalLines:
-          example:
-            - 659ff121fd62e43063340f2f
-          description: External lines
-          type: array
-          items:
-            type: string
         meta:
           type: array
           items:
             $ref: "#/components/schemas/ChatMeta"
+        assigned:
+          type: boolean
+          description: Whether a user is responsible for the external chat
+        firstReplyAt:
+          type: number
+          example: 1709043064088
+          description: Time of the first reply, unix time in milliseconds
+        operatorReactionTime:
+          type: number
+          example: 57154
+          description: Time from the creation of the chat to the first reply, in milliseconds
+        generalSettings:
+          type: object
+          properties:
+            anyoneCanChangeMembers:
+              type: boolean
+              description: Whether the Uspacy interface lets any member change the list of members. Ignored if the workspace's plan does not include this setting.
       required:
         - id
     ChatMembersDto:
@@ -1964,11 +3188,11 @@ components:
       properties:
         id:
           type: string
-          description: Message id
+          description: Your own id for the new message. Generated if omitted. If the current user has already sent a message with this id to the chat, returns that message.
           example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
         timestamp:
           type: number
-          description: Timestamp of message
+          description: Time of the message, unix time in milliseconds. The current time by default, a later time is replaced with the current one.
           example: 1709043064088
         message:
           type: string
@@ -1980,8 +3204,10 @@ components:
             - MESSAGE
             - AUDIO
             - VIDEO
+            - VOICE
             - GIF
             - SYSTEM
+            - FORM_SUBMISSION
           description: Message type
           example: MESSAGE
         chatId:
@@ -1990,10 +3216,10 @@ components:
           example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
         parentMessage:
           type: string
-          description: Parent message id
+          description: Id of the message to reply to, from the same chat. Send it together with `mentioned`.
           example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
         readBy:
-          description: Members ids
+          description: Ids of the users who have read the message
           example:
             - 1
             - 2
@@ -2004,8 +3230,8 @@ components:
             type: number
         externalLine:
           type: string
-          description: External line
-          example: "123123123123123123"
+          description: External line id. Send it for a message in an external chat.
+          example: 659ff121fd62e43063340f2f
         attachedFiles:
           description: Attached files
           type: array
@@ -2018,39 +3244,103 @@ components:
             $ref: "#/components/schemas/MessageRelation"
         externalAuthorId:
           type: string
-          description: External author id
+          description: Id of the client in the external service, for a message from the client
           example: "123456"
         externalId:
           type: string
-          description: External id
+          description: Id of the message in the external service. Required with `externalAuthorId`.
           example: "123456"
         ref:
-          description: Reference
+          description: The original message, for a forwarded message
           allOf:
             - $ref: "#/components/schemas/Reference"
         mentioned:
-          description: Mentioned users
+          description: Ids of the mentioned users. Required with `parentMessage`, can be an empty list. The author of the parent message is added automatically.
           example:
             - 1
           type: array
           items:
-            type: string
+            type: number
         meta:
-          description: MessageMeta
-          allOf:
-            - $ref: "#/components/schemas/MessageMeta"
+          $ref: "#/components/schemas/MessageMeta"
         status:
-          type: string
-          enum:
-            - sent
-            - delivered
-            - read
-            - error
+          $ref: "#/components/schemas/MessageStatus"
         statusText:
           type: string
+          description: Text for the status, for example the reason of an error
+        referral:
+          $ref: "#/components/schemas/ReferralDto"
       required:
-        - message
+        - type
         - chatId
+    UpdateMessageDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Message id
+          example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+        chatId:
+          type: string
+          description: Chat id. The message stays in its chat.
+          example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+        type:
+          type: string
+          enum:
+            - MESSAGE
+            - AUDIO
+            - VIDEO
+            - VOICE
+            - GIF
+            - SYSTEM
+            - FORM_SUBMISSION
+          description: Message type. The type of the message does not change.
+          example: MESSAGE
+        message:
+          type: string
+          description: New message text
+          example: Hello, world!
+        attachedFiles:
+          description: Attached files. The list replaces all files of the message.
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachedFile"
+        meta:
+          type: object
+          description: Moderation fields of a message from an external client, for example of a comment in a social network. In other messages `meta` does not change.
+          properties:
+            externalDeleteRequestedAt:
+              type: number
+              nullable: true
+            externalDeletedAt:
+              type: number
+              nullable: true
+            externalHideRequestedAt:
+              type: number
+              nullable: true
+            externalHiddenAt:
+              type: number
+              nullable: true
+            externalModeratedBy:
+              type: number
+              nullable: true
+              description: User id
+      required:
+        - id
+        - type
+        - chatId
+    DeleteMessagesDto:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+          description: Messages ids
+          example:
+            - 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+      required:
+        - ids
     MessagesIdsChatIdDto:
       type: object
       properties:
@@ -2068,6 +3358,41 @@ components:
       required:
         - messagesIds
         - chatId
+    ReadMessagesResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: Message id
+                example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+              readBy:
+                type: array
+                items:
+                  type: number
+                description: Ids of the users who have read the message
+                example:
+                  - 1
+        chatId:
+          type: string
+          example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+        userId:
+          type: number
+          description: Id of the current user
+          example: 1
+        unreadCount:
+          type: number
+          description: Number of messages in the chat still unread by the current user
+          example: 0
+        unreadMentions:
+          type: array
+          items:
+            type: string
+          description: Ids of the unread messages where the current user is mentioned
     ChatIdDto:
       type: object
       properties:
@@ -2075,8 +3400,24 @@ components:
           type: string
           example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
           description: Chat id
-      required:
-        - chatId
+    ReadAllResponseDto:
+      type: object
+      properties:
+        chatId:
+          type: string
+          example: 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+          description: Chat id. Only if the request has `chatId`.
+        chatsIds:
+          type: array
+          items:
+            type: string
+          description: Ids of the chats marked as read. Only if the request has no `chatId`.
+          example:
+            - 76bfc2ff-207c-4b5a-8543-f7009b7f8872
+        userId:
+          type: number
+          description: Id of the current user
+          example: 1
     ExternalLineCreateDto:
       type: object
       properties:
@@ -2112,37 +3453,29 @@ components:
           type: string
           example: https://external-line-icon.com/icon.png
           description: The icon of the external line
-        externalId:
-          type: string
-          example: external-line-external-id
-          description: The external id of the external line
-      required:
-        - name
-        - icon
-        - externalId
-    HangupButtonEventDataDto:
-      type: object
-      properties:
-        id:
-          type: number
-          description: Hangup button id
-          example: 1
-      required:
-        - id
-    HangupButtonEventDto:
+    CallButtonDto:
       type: object
       properties:
         url:
           type: string
-          description: Hangup button url
+          description: Address the button calls
           example: https://example.com/hangup
         data:
-          description: Hangup button data
-          allOf:
-            - $ref: "#/components/schemas/HangupButtonEventDataDto"
-      required:
-        - url
-        - data
+          type: object
+          description: Button data
+          properties:
+            id:
+              type: number
+              description: Button id
+              example: 1
+            type:
+              type: string
+              enum:
+                - HANGUP
+                - PAUSE
+                - RESUME
+              description: Button type
+              example: HANGUP
     CallEventDto:
       type: object
       properties:
@@ -2167,7 +3500,7 @@ components:
           example: 1
         auth_user_id:
           type: number
-          description: Auth user id
+          description: Id of the user who gets the call
           example: 1
         integration_code:
           type: string
@@ -2175,30 +3508,22 @@ components:
           example: "1234567890"
         time:
           type: string
-          description: Hangup button
-          example: "1234567890"
+          description: Time of the event
+          example: "2024-01-30T10:00:00Z"
         status:
           type: string
           description: Status
-          example: "1234567890"
+          example: started
         note:
           type: string
           description: Note
-          example: "1234567890"
-        hangup_button:
-          description: Hangup button
-          allOf:
-            - $ref: "#/components/schemas/HangupButtonEventDto"
+        buttons:
+          description: Buttons in the call window
+          type: array
+          items:
+            $ref: "#/components/schemas/CallButtonDto"
       required:
-        - call_type
-        - from
-        - to
-        - call_event_id
         - auth_user_id
-        - integration_code
-        - time
-        - status
-        - hangup_button
     SearchResponseDto:
       type: object
       properties:
@@ -2214,7 +3539,103 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MessageResponseDto"
-      required:
-        - messages
-        - files
-        - links
+        messagesMeta:
+          $ref: "#/components/schemas/SearchMeta"
+        filesMeta:
+          $ref: "#/components/schemas/SearchMeta"
+        linksMeta:
+          $ref: "#/components/schemas/SearchMeta"
+    SearchMeta:
+      type: object
+      description: Absent if `type` asks for another category
+      properties:
+        total:
+          type: integer
+          description: Number of all results in this category
+          example: 57
+        currentPage:
+          type: integer
+          example: 1
+        lastPage:
+          type: integer
+          example: 3
+    ErrorDto:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Reason of the error
+        error:
+          type: string
+          description: Name of the error. Can be absent.
+        statusCode:
+          type: integer
+  responses:
+    UnauthorizedError:
+      description: Access token is missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorDto"
+          example:
+            message: Unauthorized
+            statusCode: 401
+    BadRequest:
+      description: The request is not valid. For wrong fields of the body, `message` is a list of errors, otherwise a text.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                oneOf:
+                  - type: array
+                    items:
+                      type: string
+                  - type: string
+              error:
+                type: string
+              statusCode:
+                type: integer
+          example:
+            message:
+              - name must be a string
+            error: Bad Request
+            statusCode: 400
+    PaymentRequired:
+      description: The workspace's plan does not allow this
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorDto"
+          example:
+            message: Payment Required
+            statusCode: 402
+    Forbidden:
+      description: The user has no access to this action
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorDto"
+          example:
+            message: Forbidden
+            statusCode: 403
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorDto"
+          example:
+            message: Not Found
+            statusCode: 404
+    Conflict:
+      description: The resource already exists
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorDto"
+          example:
+            message: Relation already exists
+            error: Conflict
+            statusCode: 409
