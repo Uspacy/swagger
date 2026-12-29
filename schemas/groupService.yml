@@ -18,7 +18,8 @@ paths:
   "/groups/v1/groups":
     get:
       summary: Get groups list
-      description: Get groups list
+      description: Returns public and private groups, and the secret groups the current
+        user owns or belongs to. An external user gets only their own groups.
       tags:
       - groupService
       parameters:
@@ -32,7 +33,8 @@ paths:
         description: If true, shows only groups of my ownership or my membership
       - in: query
         name: q
-        description: Text search pattern
+        description: Text to search for in the name and the description, or a group
+          id
         schema:
           type: string
         example: said
@@ -47,14 +49,9 @@ paths:
                   data:
                     type: array
                     items:
-                      oneOf:
-                      - "$ref": "#/components/schemas/Group"
-                      - allOf:
-                        - "$ref": "#/components/schemas/Group"
-                        - type: object
-                          properties:
-                            comments:
-                              example: "[]"
+                      "$ref": "#/components/schemas/Group"
+                  links:
+                    "$ref": "#/components/schemas/PageLinks"
                   meta:
                     "$ref": "#/components/schemas/Meta"
         '401':
@@ -63,7 +60,9 @@ paths:
       - bearerAuth: []
     post:
       summary: Create group
-      description: Create group
+      description: Creates a group. The current user becomes the owner unless `ownerId`
+        is set. In a form, send boolean fields as `1` or `0`. Not available to external
+        users.
       tags:
       - groupService
       requestBody:
@@ -73,6 +72,9 @@ paths:
               allOf:
               - "$ref": "#/components/schemas/CreateUpdateGroupDto"
               - type: object
+                required:
+                - name
+                - groupType
                 properties:
                   logo:
                     type: string
@@ -80,12 +82,11 @@ paths:
                     description: The file to upload.
       responses:
         '201':
-          description: OK
+          description: Created
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/Group"
+                "$ref": "#/components/schemas/Group"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
@@ -99,7 +100,8 @@ paths:
     - "$ref": "#/components/parameters/groupId"
     get:
       summary: Shows the group info
-      description: Shows the group info
+      description: Shows the group info. A secret group is available only to its owner
+        and members.
       tags:
       - groupService
       responses:
@@ -113,24 +115,25 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
     patch:
-      summary: Update group. Only available to group owner.
-      description: Update group. Only available to group owner.
+      summary: Update group.
+      description: |
+        Changes only the fields you send. Available to the group owner, to its moderators while the group is not archived, and to portal admins for public and private groups.
+
+        A list of members (`moderatorsIds`, `externalUserIds`, `usersIds`) replaces all members with that role. An empty list removes them, an omitted one keeps them.
+
+        A moderator cannot archive the group: `archived` is ignored.
       tags:
       - groupService
       requestBody:
         content:
           application/json:
             schema:
-              allOf:
-              - "$ref": "#/components/schemas/CreateUpdateGroupDto"
-              - type: object
-                properties:
-                  archival:
-                    example: true
-                    description: true or false
+              "$ref": "#/components/schemas/CreateUpdateGroupDto"
       responses:
         '200':
           description: OK
@@ -142,11 +145,16 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
     delete:
-      summary: Delete group. Only available to group owner.
-      description: Delete group. Only available to group owner.
+      summary: Delete group.
+      description: Available to the group owner, and to portal admins for public and
+        private groups.
       tags:
       - groupService
       responses:
@@ -156,6 +164,8 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/groups/v1/groups/{groupId}/upload_logo":
@@ -189,6 +199,37 @@ paths:
           "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+  "/groups/v1/groups/{groupId}/users":
+    parameters:
+    - "$ref": "#/components/parameters/groupId"
+    post:
+      summary: Add users to the group.
+      description: Adds users with one role and keeps the other members. Users who are
+        already in the group keep their role. Available to the group owner, to its
+        moderators while the group is not archived, and to portal admins for public
+        and private groups.
+      tags:
+      - groupService
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AddGroupUsers"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Group"
+        '401':
+          "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
         '422':
           "$ref": "#/components/responses/ValidationError"
       security:
@@ -198,8 +239,12 @@ paths:
     - "$ref": "#/components/parameters/groupId"
     - "$ref": "#/components/parameters/userId"
     patch:
-      summary: Adding a user to a group.
-      description: Adding a user to a group. Only available to group owner or moderator.
+      summary: Accept a user's join request.
+      description: Adds a user who sent a join request to the group. Returns 404 if there
+        is no such request; to add users without one, use `POST /groups/v1/groups/{groupId}/users`.
+        Returns 422 if the user is already in the group. Available to the group owner,
+        to its moderators while the group is not archived, and to portal admins for
+        public and private groups.
       tags:
       - groupService
       responses:
@@ -215,6 +260,8 @@ paths:
           "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/groups/v1/groups/{groupId}/detachUser/{userId}":
@@ -223,7 +270,9 @@ paths:
     - "$ref": "#/components/parameters/userId"
     patch:
       summary: Remove user from group.
-      description: Remove user from group. Only available to group owner or moderator.
+      description: Removes a user from the group. Returns 422 if the user is not in the
+        group. Available to the group owner, to its moderators while the group is not
+        archived, and to portal admins for public and private groups.
       tags:
       - groupService
       responses:
@@ -239,6 +288,8 @@ paths:
           "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/groups/v1/groups/{groupId}/joinGroup":
@@ -246,8 +297,9 @@ paths:
     - "$ref": "#/components/parameters/groupId"
     patch:
       summary: Adding the current user to the group.
-      description: Adding the current user to the group. Available to open groups
-        or by invitation.
+      description: Adds the current user to a public group, or to any group they are invited
+        to. Returns 403 if the group is archived, and 422 if the user is already in the
+        group.
       tags:
       - groupService
       responses:
@@ -263,6 +315,8 @@ paths:
           "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/groups/v1/groups/{groupId}/leaveGroup":
@@ -270,7 +324,8 @@ paths:
     - "$ref": "#/components/parameters/groupId"
     patch:
       summary: Remove the current user from the group.
-      description: Remove the current user from the group.
+      description: Removes the current user from the group. Returns 422 if the user is not
+        in the group.
       tags:
       - groupService
       responses:
@@ -286,12 +341,15 @@ paths:
           "$ref": "#/components/responses/Forbidden"
         '404':
           "$ref": "#/components/responses/NotFound"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/groups/v1/invites":
     get:
       summary: Getting a list of invitations to groups of the current user.
-      description: Getting a list of invitations to groups of the current user.
+      description: Returns the ids of the groups the current user is invited to, or an
+        empty array if there are no invitations.
       tags:
       - groupService
       responses:
@@ -314,8 +372,10 @@ paths:
       security:
       - bearerAuth: []
     post:
-      summary: Sending invitations to groups. Only available to group owner.
-      description: Sending invitations to groups. Only available to group owner.
+      summary: Sending invitations to groups.
+      description: Any user can invite to a public group, only the owner can invite to a
+        private or secret one. Returns 403 if the group is archived. Not available to
+        external users.
       tags:
       - groupService
       requestBody:
@@ -329,12 +389,13 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                - "$ref": "#/components/schemas/Success"
+                "$ref": "#/components/schemas/Success"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/groups/v1/invites/{groupId}":
@@ -342,7 +403,8 @@ paths:
     - "$ref": "#/components/parameters/groupId"
     delete:
       summary: Refusal of an invitation. Only available to the current user.
-      description: Refusal of an invitation. Only available to the current user.
+      description: Deletes the current user's invitation to the group. Returns 403 if there
+        is no invitation.
       tags:
       - groupService
       responses:
@@ -352,6 +414,8 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/groups/v1/transfers/user":
@@ -360,6 +424,7 @@ paths:
       description: 'Reassigns the groups owned by, moderated by, or joined by a user
         to other users. Choose the roles to transfer via `group_owners`, `moderators`,
         `group_members` and/or `on_participants`; at least one target must be supplied.
+        Only available to portal admins.
 
 '
       tags:
@@ -370,17 +435,25 @@ paths:
             schema:
               "$ref": "#/components/schemas/GroupUserTransfer"
       responses:
-        '200':
-          description: OK
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/GroupUserTransferResult"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/groups/v1/transfers/quantity":
     post:
       summary: Count groups to be transferred.
       description: Returns how many groups would be reassigned for the given selection,
-        without performing the transfer.
+        without performing the transfer. Only available to portal admins.
       tags:
       - groupService
       requestBody:
@@ -389,18 +462,28 @@ paths:
             schema:
               "$ref": "#/components/schemas/GroupUserTransfer"
       responses:
-        '200':
-          description: OK
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/GroupUserTransferResult"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '422':
+          "$ref": "#/components/responses/ValidationError"
       security:
       - bearerAuth: []
   "/groups/v1/join/{groupId}":
     parameters:
     - "$ref": "#/components/parameters/groupId"
     get:
-      summary: Getting a list of invited users for particular private group
-      description: Getting a list of invited users for particular private group
+      summary: Get users who asked to join the group
+      description: Returns the ids of the users whose join requests are not accepted yet.
+        Available to the group owner, to its moderators while the group is not archived,
+        and to portal admins for public and private groups.
       tags:
       - groupService
       responses:
@@ -418,6 +501,10 @@ paths:
                 description: The list of user ids
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/groups/v1/join/{groupId}/request":
@@ -425,7 +512,8 @@ paths:
     - "$ref": "#/components/parameters/groupId"
     post:
       summary: Add join request for private group
-      description: Add join request for private group
+      description: Sends a join request from the current user. Returns 403 if the group is
+        not private, the user is already in it, or the request has already been sent.
       tags:
       - groupService
       responses:
@@ -437,6 +525,10 @@ paths:
                 "$ref": "#/components/schemas/Success"
         '401':
           "$ref": "#/components/responses/UnauthorizedError"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
   "/groups/v1/join/{groupId}/request/{userId}":
@@ -459,9 +551,15 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/JoinRequestNotFound"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
     delete:
       summary: Decline private group join request
-      description: Decline private group join request
+      description: Deletes a user's join request. Available to the group owner, to its moderators
+        while the group is not archived, and to portal admins for public and private
+        groups.
       tags:
       - groupService
       responses:
@@ -475,6 +573,8 @@ paths:
           "$ref": "#/components/responses/UnauthorizedError"
         '403':
           "$ref": "#/components/responses/JoinRequestNotFound"
+        '404':
+          "$ref": "#/components/responses/NotFound"
       security:
       - bearerAuth: []
 components:
@@ -529,8 +629,17 @@ components:
           schema:
             type: object
             properties:
-              message:
-                type: string
+              errors:
+                type: object
+                properties:
+                  text:
+                    type: array
+                    items:
+                      type: string
+                      example: No resource was found
+              status:
+                type: boolean
+                example: true
     JoinRequestNotFound:
       description: Join request not found
       content:
@@ -545,11 +654,11 @@ components:
                     type: array
                     items:
                       type: string
-                    default:
+                    example:
                     - join request not found
               status:
                 type: boolean
-                default: false
+                example: true
   parameters:
     page:
       name: page
@@ -572,12 +681,11 @@ components:
     archived:
       name: archived
       in: query
-      description: filter archived or non-archived group
+      description: "`true` returns only archived groups, `false` only active ones. Omit
+        it to get both."
       required: false
       schema:
         type: boolean
-        default: false
-      example: true, false, 1, 0, yes, no, ""
     groupId:
       name: groupId
       in: path
@@ -603,35 +711,33 @@ components:
           type: string
           example: Title group
         groupType:
-          type: string
-          example: private
+          "$ref": "#/components/schemas/GroupType"
         ownerId:
           type: string
-          example: 1
+          example: '1'
         archived:
           type: boolean
         description:
           type: string
-          example: private
+          example: description group
         groupTheme:
           type: string
-          example: private
+          example: group theme
         logo:
-          type: string
-          example: "/8c/nsfkjnns486sd4f56.jpg"
+          type:
+          - string
+          - "null"
+          description: The URL of the logo
+          example: https://example.com/8c/ns/8cnsfkjnns486sd4f56.jpg
         enableColorTheme:
           type: boolean
         themeSettings:
-          type: object
-          properties:
-            bgColor:
-              type: string
-            iconColor:
-              type: string
-            icon:
-              type: string
-            enablePattern:
-              type: boolean
+          description: Present if the color theme is on. In the list, null if it is off.
+          oneOf:
+          - "$ref": "#/components/schemas/GroupThemeSettings"
+          - type: "null"
+        settings:
+          "$ref": "#/components/schemas/GroupSettings"
         moderatorsIds:
           type: array
           items:
@@ -646,6 +752,61 @@ components:
           example:
           - '1'
           - '2'
+        externalUserIds:
+          type: array
+          items:
+            type: string
+          example:
+          - '33'
+    GroupType:
+      type: string
+      enum:
+      - public
+      - private
+      - secret
+      example: private
+    GroupThemeSettings:
+      type: object
+      required:
+      - bgColor
+      - iconColor
+      - icon
+      properties:
+        bgColor:
+          type: string
+        iconColor:
+          type: string
+        icon:
+          type: string
+        enablePattern:
+          type: boolean
+    GroupSettings:
+      type: object
+      properties:
+        letMembersSeeAllTasks:
+          type: boolean
+          description: If true, members see all tasks of the group
+    PageLinks:
+      type: object
+      properties:
+        first:
+          type:
+          - string
+          - "null"
+          example: https://domain.uspacy.ua/groups/v1/groups?page=1
+        last:
+          type:
+          - string
+          - "null"
+          example: https://domain.uspacy.ua/groups/v1/groups?page=1
+        prev:
+          type:
+          - string
+          - "null"
+        next:
+          type:
+          - string
+          - "null"
     Meta:
       type: object
       properties:
@@ -691,9 +852,7 @@ components:
           type: string
           example: Title group
         groupType:
-          type: string
-          example: public
-          description: Available values - public, private, secret.
+          "$ref": "#/components/schemas/GroupType"
         description:
           type: string
           example: description group
@@ -702,8 +861,18 @@ components:
           example: group theme
         ownerId:
           type: string
-          example: 1
-          description: '1'
+          example: '1'
+        archived:
+          type: boolean
+        enableColorTheme:
+          type: boolean
+        themeSettings:
+          description: Required if `enableColorTheme` is true, and in every update of a
+            group whose color theme is on.
+          allOf:
+          - "$ref": "#/components/schemas/GroupThemeSettings"
+        settings:
+          "$ref": "#/components/schemas/GroupSettings"
         moderatorsIds:
           type: array
           items:
@@ -712,9 +881,30 @@ components:
           type: array
           items:
             type: string
+        externalUserIds:
+          type: array
+          items:
+            type: string
+    AddGroupUsers:
+      type: object
       required:
-      - name
-      - groupType
+      - userIds
+      properties:
+        userIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          example:
+          - '11'
+          - '22'
+        role:
+          type: string
+          enum:
+          - moderator
+          - external
+          - member
+          default: member
     Success:
       type: object
       properties:
@@ -726,10 +916,13 @@ components:
           example: success
     SendInviteToGroup:
       type: object
+      required:
+      - groupId
+      - userIds
       properties:
         groupId:
           type: string
-          example: 1
+          example: '1'
         userIds:
           type: array
           items:
@@ -767,3 +960,45 @@ components:
             type: integer
         on_participants:
           type: boolean
+    GroupUserTransferResult:
+      type: object
+      properties:
+        oldUserId:
+          type: integer
+          example: 2
+        newUserIds:
+          type:
+          - array
+          - "null"
+          items:
+            type: integer
+        groupOwners:
+          type:
+          - array
+          - "null"
+          items:
+            type: integer
+        moderators:
+          type:
+          - array
+          - "null"
+          items:
+            type: integer
+        groupMembers:
+          type:
+          - array
+          - "null"
+          items:
+            type: integer
+        onParticipants:
+          type:
+          - boolean
+          - "null"
+        count:
+          type: integer
+          description: The number of groups. Use `POST /groups/v1/transfers/quantity` to
+            get it.
+          example: 5
+        onlyQuantity:
+          type: boolean
+          description: true for `POST /groups/v1/transfers/quantity`

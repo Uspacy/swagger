@@ -1174,8 +1174,9 @@ paths:
         - items
       summary: Convert CRM entity item
       description: |
-        Converts a lead into other entity types (contacts, companies, deals).
+        Converts a lead or a deal into other entity types (contacts, companies, deals).
         You can convert to multiple entities at once.
+        The response has the created records and the converted one, each under its entity code.
         Example: `POST /crm/v1/entities/leads/converting/14`
       requestBody:
         content:
@@ -1198,8 +1199,39 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    description: Records by entity code
+                    additionalProperties:
+                      $ref: "#/components/schemas/ConvertedItem"
+              example:
+                data:
+                  companies:
+                    id: 67
+                    title: Example company
+                    owner: 1
+                  contacts:
+                    id: 32
+                    title: Johnny Stark
+                    owner: 1
+                  leads:
+                    id: 14
+                    title: Lead example
+                    owner: 1
+                    converted: true
+                    kanban_status: SUCCESS
+                    kanban_stage_id: 3
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationError"
       security:
@@ -1351,10 +1383,9 @@ paths:
         - pipeline
       summary: Get funnels
       description: |
-        Returns all funnels (sales pipelines) for the entity. Optionally filter by funnel ID.
+        Returns the funnels (sales pipelines) of the entity that the user has access to, with their stages. The default funnel comes first.
+        Contacts and companies have no funnels, so the list is empty for them.
         Example: `GET /crm/v1/entities/deals/funnel`
-      parameters:
-        - $ref: "#/components/parameters/filterFunnel"
       responses:
         "200":
           description: Successful response
@@ -1363,16 +1394,31 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Funnel"
+                  $ref: "#/components/schemas/FunnelListItem"
               example:
-                - title: Sales funnel
+                - id: 1
+                  title: Sales funnel
                   funnel_code: sales_funnel
                   active: true
                   default: true
-                - title: Partnership funnel
-                  funnel_code: partnership_funnel
-                  active: true
-                  default: false
+                  currency: null
+                  tariff_limited: false
+                  permissions:
+                    create: allowed
+                    view: allowed
+                    edit: department
+                    delete: mine
+                  stages:
+                    - id: 3
+                      title: Success
+                      stage_code: SUCCESS
+                      color: "#6AD01F"
+                      sort: "30"
+                      system_stage: true
+                      reasons:
+                        - id: 1
+                          title: Quality lead
+                          sort: 10
         "401":
           $ref: "#/components/responses/UnauthorizedError"
       security:
@@ -1382,13 +1428,13 @@ paths:
         - pipeline
       summary: Create funnel
       description: |
-        Creates a new funnel (sales pipeline) for the entity.
+        Creates a new funnel (sales pipeline) for the entity. Returns 403 for contacts and companies.
         Example: `POST /crm/v1/entities/deals/funnel`
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Funnel"
+              $ref: "#/components/schemas/CreateFunnel"
             example:
               title: Enterprise funnel
               funnel_code: enterprise_funnel
@@ -1402,12 +1448,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/Funnel"
               example:
+                id: 11
                 title: Enterprise funnel
                 funnel_code: enterprise_funnel
                 active: true
                 default: false
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/ValidationError"
       security:
@@ -1429,6 +1478,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Funnel"
               example:
+                id: 1
                 title: Sales funnel
                 funnel_code: sales_funnel
                 active: true
@@ -1459,6 +1509,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Funnel"
               example:
+                id: 1
                 title: Main Sales funnel
                 funnel_code: sales_funnel
                 active: true
@@ -1822,6 +1873,13 @@ paths:
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/list"
+        - name: q
+          in: query
+          description: Text to search for in the title and the description, or an activity ID
+          required: false
+          schema:
+            type: string
+          example: contract
       responses:
         "200":
           description: Successful response
@@ -2009,6 +2067,10 @@ paths:
           description: No content
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
       security:
         - bearerAuth: []
   /crm/v1/static/tasks/update_activity:
@@ -4957,15 +5019,28 @@ components:
   responses:
     UnauthorizedError:
       description: Access token is missing or invalid
+    Forbidden:
+      description: No access, or the action is not allowed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorText"
+          example:
+            errors:
+              text:
+                - Access is denied!
+            status: true
     NotFound:
       description: Resource not found
       content:
         application/json:
           schema:
-            type: object
-            properties:
-              message:
-                type: string
+            $ref: "#/components/schemas/ErrorText"
+          example:
+            errors:
+              text:
+                - No resource was found
+            status: true
     ValidationError:
       description: Validation error response
       content:
@@ -5405,6 +5480,36 @@ components:
           $ref: "#/components/schemas/Phone"
         messengers:
           $ref: "#/components/schemas/SocialMedia"
+    ErrorText:
+      type: object
+      properties:
+        errors:
+          type: object
+          properties:
+            text:
+              type: array
+              items:
+                type: string
+        status:
+          type: boolean
+    ConvertedItem:
+      type: object
+      description: A CRM record with all its fields, custom ones included. Empty values come as an empty string.
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        owner:
+          type:
+            - integer
+            - string
+        kanban_stage_id:
+          type:
+            - integer
+            - string
+          description: An empty string for records without stages, such as contacts and companies
+      additionalProperties: true
     CrmEntityResponce:
       type: object
       properties:
@@ -5622,6 +5727,9 @@ components:
     Funnel:
       type: object
       properties:
+        id:
+          type: integer
+          example: 1
         title:
           type: string
           example: "Sales funnel"
@@ -5634,6 +5742,92 @@ components:
         default:
           type: boolean
           example: false
+        currency:
+          type:
+            - string
+            - "null"
+          example: UAH
+    FunnelListItem:
+      allOf:
+        - $ref: "#/components/schemas/Funnel"
+        - type: object
+          properties:
+            stages:
+              type: array
+              items:
+                $ref: "#/components/schemas/FunnelStage"
+            tariff_limited:
+              type: boolean
+              description: true if the funnel is over the limit of the portal's plan
+            permissions:
+              type: object
+              description: The user's access to the records of the funnel
+              properties:
+                create:
+                  $ref: "#/components/schemas/FunnelAccessLevel"
+                view:
+                  $ref: "#/components/schemas/FunnelAccessLevel"
+                edit:
+                  $ref: "#/components/schemas/FunnelAccessLevel"
+                delete:
+                  $ref: "#/components/schemas/FunnelAccessLevel"
+    FunnelAccessLevel:
+      type: string
+      enum:
+        - allowed
+        - department
+        - mine
+        - forbidden
+    FunnelStage:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 3
+        title:
+          type: string
+          example: "Success"
+        stage_code:
+          type: string
+          example: "SUCCESS"
+        color:
+          type: string
+          example: "#6AD01F"
+        sort:
+          type: string
+          example: "30"
+        system_stage:
+          type: boolean
+          example: true
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reason"
+    CreateFunnel:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          example: "Enterprise funnel"
+        funnel_code:
+          type: string
+          description: Made from the title if omitted
+          example: "enterprise_funnel"
+        active:
+          type: boolean
+          default: false
+        default:
+          type: boolean
+          default: false
+        currency:
+          type:
+            - string
+            - "null"
+          maxLength: 3
+          example: UAH
     UpdateFunnel:
       type: object
       properties:
