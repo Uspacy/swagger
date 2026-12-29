@@ -49,9 +49,12 @@ paths:
         in: query
         description: Number of apps per page. `all` returns every app on one page.
         schema:
-          type:
-          - integer
-          - string
+          oneOf:
+          - type: integer
+            minimum: 1
+          - type: string
+            enum:
+            - all
           default: 20
       - name: q
         in: query
@@ -106,22 +109,26 @@ paths:
             - '51_100'
             - '101_250'
             - above_250
-      - name: sort_by[published_at]
+      - name: sort_by
         in: query
-        description: Sort by the publication date
+        description: Sorting, for example `sort_by[popularity]=desc`
+        style: deepObject
+        explode: true
         schema:
-          type: string
-          enum:
-          - asc
-          - desc
-      - name: sort_by[popularity]
-        in: query
-        description: Sort by the number of installs
-        schema:
-          type: string
-          enum:
-          - asc
-          - desc
+          type: object
+          properties:
+            published_at:
+              type: string
+              description: Sort by the publication date
+              enum:
+              - asc
+              - desc
+            popularity:
+              type: string
+              description: Sort by the number of installs
+              enum:
+              - asc
+              - desc
       responses:
         '200':
           description: OK
@@ -267,7 +274,7 @@ components:
           - "null"
           description: The string `true` for an app with in-app purchases, any other value
             for a free app
-          example: 
+          example: 'false'
         installed:
           type: boolean
           description: Whether the app is installed on the portal
