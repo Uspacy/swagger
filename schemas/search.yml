@@ -17,14 +17,16 @@ tags:
 paths:
   /search/v1/search:
     parameters:
-      - description: Name search by q
+      - description: Text to search for
         in: query
         name: q
+        required: true
         schema:
           type: string
     get:
       summary: Search data from all services
-      description: Search data from all services
+      description: Searches tasks, users, departments, groups, news feed posts and CRM
+        records, and returns only what the current user has access to. There is no pagination.
       responses:
         "200":
           description: OK
@@ -33,13 +35,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/SearchResponse"
         "400":
-          description: Bad Request
+          description: The parameter `q` is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchError"
+              example:
+                message: Invalid parameter 'q'
         "401":
-          description: Unauthorized
-          $ref: "#/components/responses/UnauthorizedError"
-        "500":
-          description: Internal Server Error
-          $ref: "#/components/responses/NoContent"
+          $ref: "#/components/responses/SearchUnauthorized"
       tags:
         - searchService
       security:
@@ -51,35 +55,62 @@ components:
       scheme: bearer
       bearerFormat: JWT
   responses:
-    UnauthorizedError:
+    SearchUnauthorized:
       description: Access token is missing or invalid
-    NoContent:
-      description: No Content
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SearchError"
+          example:
+            message: Invalid authorization token
   schemas:
+    SearchError:
+      properties:
+        message:
+          type: string
+      type: object
     SearchResponse:
       properties:
         data:
+          description: All the keys are always present. A list is null, not empty, if its
+            service did not answer or the user has no access to it.
           properties:
+            companies:
+              items:
+                $ref: "#/components/schemas/SearchCrmItem"
+              type: [array, "null"]
+            contacts:
+              items:
+                $ref: "#/components/schemas/SearchCrmItem"
+              type: [array, "null"]
+            deals:
+              items:
+                $ref: "#/components/schemas/SearchCrmItem"
+              type: [array, "null"]
             departments:
               items:
                 $ref: "#/components/schemas/SearchDepartment"
-              type: array
+              type: [array, "null"]
             groups:
               items:
                 $ref: "#/components/schemas/SearchGroup"
-              type: array
+              type: [array, "null"]
+            leads:
+              items:
+                $ref: "#/components/schemas/SearchCrmItem"
+              type: [array, "null"]
             newsfeed:
               items:
                 $ref: "#/components/schemas/SearchNewsfeed"
-              type: array
+              type: [array, "null"]
             tasks:
               items:
                 $ref: "#/components/schemas/SearchTask"
-              type: array
+              type: [array, "null"]
             users:
               items:
                 $ref: "#/components/schemas/SearchUser"
-              type: array
+              type: [array, "null"]
           type: object
       type: object
     SearchTask:
@@ -88,14 +119,15 @@ components:
           example: <b>need use swagger-ui@4.x</b>
           type: string
         deadline:
+          description: Unix timestamp, 0 for a task without a deadline
           example: 1654180120
           type: integer
         id:
-          example: 1231
-          type: integer
+          example: "1231"
+          type: string
         responsibleId:
-          example: 223
-          type: integer
+          example: "223"
+          type: string
         title:
           example: Describe swagger api for
           type: string
@@ -120,6 +152,9 @@ components:
       type: object
     SearchGroup:
       properties:
+        archived:
+          example: false
+          type: boolean
         description:
           example: <b>need use swagger-ui@4.x</b>
           type: string
@@ -132,6 +167,20 @@ components:
         name:
           example: Describe swagger api for
           type: string
+      type: object
+    SearchCrmItem:
+      properties:
+        id:
+          example: 15
+          type: integer
+        title:
+          example: New deal
+          type: string
+        owner:
+          description: Id of the responsible user. An empty string if there is none, null if
+            the current user cannot see this field.
+          example: 520
+          type: [integer, string, "null"]
       type: object
     SearchNewsfeed:
       properties:
