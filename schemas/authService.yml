@@ -138,6 +138,10 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - token_type
+                - expires_in
+                - access_token
                 properties:
                   token_type:
                     type: string
@@ -688,6 +692,8 @@ components:
           example: true
     OAuthError:
       type: object
+      required:
+      - error
       properties:
         error:
           type: string
