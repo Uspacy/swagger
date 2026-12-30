@@ -24,6 +24,8 @@ paths:
         If the user has several workspaces, the token is issued for the one in the `Referer` header, for example `https://domain.uspacy.ua/`. Without the header it is the workspace the user signed in to last.
 
         If two-factor authentication is on, a request without `code` gets 403 with `twofa_code_required`. Repeat it with the `code` from the authenticator app.
+
+        In scripts and integrations use `POST /auth/v1/oauth2/token` instead: it needs neither a password nor a code.
       tags:
       - authService
       requestBody:
@@ -95,6 +97,87 @@ paths:
                 "$ref": "#/components/schemas/Error"
         '422':
           "$ref": "#/components/responses/ValidationError"
+  "/auth/v1/oauth2/token":
+    post:
+      summary: Get a token for a script or an integration
+      description: |
+        Exchanges the credentials of an OAuth client for an access token. Use it in scripts and integrations instead of signing in with the password of an employee: the request needs no two-factor authentication code.
+
+        An Owner or Admin creates the client in the workspace: own profile, the **External connectors** tab. The tab is not available on the Free plan. The client secret is shown only once.
+
+        The token works in the workspace where the client was created, on behalf of the user who created it and with the rights of that user. Send `access_token` in the Authorization header of other requests: `Authorization: Bearer <token>`.
+
+        There is no refresh token. Keep the access token for `expires_in` seconds, then repeat this request.
+      tags:
+      - authService
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - grant_type
+              - client_id
+              - client_secret
+              properties:
+                grant_type:
+                  type: string
+                  enum:
+                  - client_credentials
+                  default: client_credentials
+                client_id:
+                  type: string
+                client_secret:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token_type:
+                    type: string
+                    example: Bearer
+                  expires_in:
+                    type: integer
+                    description: Lifetime of `access_token` in seconds
+                    example: 3600
+                  access_token:
+                    type: string
+                    example: <token>
+        '400':
+          description: A parameter is missing or `grant_type` is wrong
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OAuthError"
+              example:
+                error: unsupported_grant_type
+                error_description: The authorization grant type is not supported by the authorization server.
+                hint: Check that all required parameters have been provided
+        '401':
+          description: "`client_id` or `client_secret` is wrong, or the client is deleted"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OAuthError"
+              example:
+                error: invalid_client
+                error_description: Client authentication failed
+        '429':
+          description: Too many requests, repeat later
+        '500':
+          description: The token cannot be issued. The user who created the client is
+            deactivated or no longer has access to the workspace, or the service is
+            temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OAuthError"
   "/auth/v1/auth/logout":
     post:
       summary: Log out
@@ -603,6 +686,19 @@ components:
         status:
           type: boolean
           example: true
+    OAuthError:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error code
+          example: invalid_client
+        error_description:
+          type: string
+          example: Client authentication failed
+        hint:
+          type: string
+          description: What to check. Not always present.
     Email:
       type: string
       example: user@example.com
