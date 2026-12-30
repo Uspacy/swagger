@@ -4475,7 +4475,7 @@ paths:
             type: integer
         - name: sort_by
           in: query
-          description: "Field to sort by and direction, e.g. `sort_by[title]=asc`. By default, new products go first"
+          description: "Field to sort by and direction, e.g. `sort_by[title]=asc` or `sort_by[updated_at]=desc`. By default, new products go first. An unknown field is ignored, and products are sorted by `id`"
           required: false
           style: deepObject
           explode: true
