@@ -4490,7 +4490,7 @@ paths:
             Tree of conditions on system and custom fields: `condition` (`and` or `or`), `filters` (a list of `field`, `operator`, `values`, `currencies`) and nested `groups`.
             Operators: `eq`, `is`, `gt`, `gte`, `lt`, `lte`, `like`, `startswith`, `endswith`. When it is set, `balance_from`, `balance_to`, `currency`, `price_from` and `price_to` are ignored.
 
-            To get only the products changed since your last sync, filter by `updated_at` with a Unix timestamp in seconds:
+            Filter by `created_at` or `updated_at` with a Unix timestamp in seconds. For example, to get only the products changed since your last sync:
             `filters[filters][0][field]=updated_at&filters[filters][0][operator]=gte&filters[filters][0][values]=1798624800`.
             For a range, use the operator `gte-lte` with `values[from]` and `values[to]`. `updated_at` changes when the fields, prices or custom fields of a product are saved. It stays the same when only the files of the product change. Deleted products are not returned.
           required: false
