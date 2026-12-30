@@ -4377,11 +4377,12 @@ paths:
         - $ref: "#/components/parameters/page"
         - name: list
           in: query
-          description: How many items should be per page
+          description: How many items should be per page. Ask for 100 at most, larger pages will be cut to 100
           required: false
           schema:
             type: integer
             default: 10
+            maximum: 100
           example: 20
         - name: q
           in: query
@@ -4488,6 +4489,10 @@ paths:
           description: |
             Tree of conditions on system and custom fields: `condition` (`and` or `or`), `filters` (a list of `field`, `operator`, `values`, `currencies`) and nested `groups`.
             Operators: `eq`, `is`, `gt`, `gte`, `lt`, `lte`, `like`, `startswith`, `endswith`. When it is set, `balance_from`, `balance_to`, `currency`, `price_from` and `price_to` are ignored.
+
+            To get only the products changed since your last sync, filter by `updated_at` with a Unix timestamp in seconds:
+            `filters[filters][0][field]=updated_at&filters[filters][0][operator]=gte&filters[filters][0][values]=1798624800`.
+            For a range, use the operator `gte-lte` with `values[from]` and `values[to]`. `updated_at` moves when the fields, prices or custom fields of a product are saved. It does not move when only its files change, and deleted products are not returned.
           required: false
           style: deepObject
           explode: true
