@@ -4377,7 +4377,7 @@ paths:
         - $ref: "#/components/parameters/page"
         - name: list
           in: query
-          description: How many items should be per page. Ask for 100 at most, larger pages will be cut to 100
+          description: How many items should be per page. Ask for 100 at most, larger values will be limited to 100
           required: false
           schema:
             type: integer
@@ -4492,7 +4492,7 @@ paths:
 
             To get only the products changed since your last sync, filter by `updated_at` with a Unix timestamp in seconds:
             `filters[filters][0][field]=updated_at&filters[filters][0][operator]=gte&filters[filters][0][values]=1798624800`.
-            For a range, use the operator `gte-lte` with `values[from]` and `values[to]`. `updated_at` moves when the fields, prices or custom fields of a product are saved. It does not move when only its files change, and deleted products are not returned.
+            For a range, use the operator `gte-lte` with `values[from]` and `values[to]`. `updated_at` changes when the fields, prices or custom fields of a product are saved. It stays the same when only the files of the product change. Deleted products are not returned.
           required: false
           style: deepObject
           explode: true
